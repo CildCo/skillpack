@@ -1162,10 +1162,18 @@ pub async fn registry_refresh(state: State<'_, AppState>) -> AppResult<Value> {
     logged(&state, "registry:refresh", async {
         let config = load_config(&state.home).await?;
         let index = refresh_registry(&state.home, &config).await?;
+        let canonical = crate::registry_cache::resolve_registry_url(&config);
+        let mirror = read_registry_cache_for(&state.home, &config)
+            .await
+            .ok()
+            .and_then(|cache| cache.meta)
+            .and_then(|meta| meta.fetched_via)
+            .map(|via| via != canonical)
+            .unwrap_or(false);
         state.logger.log(
             "info",
             "registry.refresh",
-            json!({ "entries": index.entries.len() }),
+            json!({ "entries": index.entries.len(), "mirror": mirror }),
             None,
         );
         serde_json::to_value(slim_registry_index(&index)).map_err(|error| error.into())

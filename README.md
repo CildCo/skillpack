@@ -52,7 +52,7 @@ See [Agent paths and surfaces](docs/agents.md) for the full directory table, env
 
 - Local add, list, sync, remove, and content check flows work offline.
 - The app ships with a bundled index and can fetch an official GitHub index when configured.
-- Opening Discover or Installed checks a small `index.meta.json` at most once per configured interval; the full index is fetched only when you refresh.
+- Opening Discover or Installed checks a small `index.meta.json` at most once per configured interval; the full index is fetched only when you refresh, with a longer timeout and automatic jsDelivr fallback if the official GitHub raw source is unavailable.
 - Remote skills download from a pinned commit and are checked against stored hashes before writing to agent folders.
 - Skill code is never executed. Content checks are heuristic and help you review what a skill contains; they are not a security guarantee.
 - Installed skills are not upgraded silently. Updates are explicit, confirmed, and rolled back if a target fails.

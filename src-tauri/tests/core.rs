@@ -29,7 +29,7 @@ use skillpack_lib::progress::InstallProgress;
 use skillpack_lib::registry::parse_registry_index;
 use skillpack_lib::registry_cache::{
     get_registry_status, load_registry_translations, normalize_repo_address,
-    official_index_url_for, read_registry_cache, read_registry_cache_for,
+    official_index_url_for, read_registry_cache, read_registry_cache_for, registry_candidates,
 };
 use skillpack_lib::updates::{update_package, UpdatePackageOptions};
 use skillpack_lib::registry_install::{install_from_registry, RegistryInstallOptions};
@@ -1224,7 +1224,7 @@ async fn registry_schema_validation_and_cache() {
     assert!(!translations.entries.is_empty());
     let config = parse_config(json!({})).unwrap();
     let status = get_registry_status(&home.str(), &config).await.unwrap();
-    assert!(!status.configured);
+    assert!(status.bundled);
     assert!(status.from_cache);
     assert!(status.entry_count > 0);
 }
@@ -1247,6 +1247,38 @@ async fn registry_defaults_and_cache_source_validation() {
         )
     );
     assert_eq!(normalize_repo_address("not a repo"), None);
+    assert_eq!(
+        registry_candidates(
+            "https://raw.githubusercontent.com/CildCo/skillpack/main/registry/index.json",
+            true
+        ),
+        vec![
+            "https://raw.githubusercontent.com/CildCo/skillpack/main/registry/index.json"
+                .to_string(),
+            "https://cdn.jsdelivr.net/gh/CildCo/skillpack@main/registry/index.json".to_string(),
+        ]
+    );
+    assert_eq!(
+        registry_candidates(
+            "https://raw.githubusercontent.com/CildCo/skillpack/main/registry/index.meta.json",
+            true
+        )[1],
+        "https://cdn.jsdelivr.net/gh/CildCo/skillpack@main/registry/index.meta.json"
+    );
+    assert_eq!(
+        registry_candidates(
+            "https://raw.githubusercontent.com/CildCo/skillpack/main/registry/index.json",
+            false
+        ),
+        vec![
+            "https://raw.githubusercontent.com/CildCo/skillpack/main/registry/index.json"
+                .to_string()
+        ]
+    );
+    assert_eq!(
+        registry_candidates("https://example.test/index.json", true),
+        vec!["https://example.test/index.json".to_string()]
+    );
 
     let home = TestHome::new();
     let registry_dir = home.join(&[".skillpack", "registry"]);

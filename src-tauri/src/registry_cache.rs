@@ -5,6 +5,7 @@ use crate::types::{
     RegistryUpdateLocal, RegistryUpdateRemote, RegistryUpdateStatus, SkillpackConfig,
 };
 use crate::util::{now_iso, now_millis};
+use futures_util::StreamExt;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -14,11 +15,42 @@ use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, UNIX_EPOCH};
 use tokio::fs;
+use tokio::time::Instant;
 
 const BUNDLED_INDEX: &str = include_str!("../../registry/index.json");
 const BUNDLED_META: &str = include_str!("../../registry/index.meta.json");
 const BUNDLED_ZH: &str = include_str!("../../registry/i18n/zh.json");
 const ETAG_HEADER: &str = "etag";
+const MAX_INDEX_BYTES: usize = 16 * 1024 * 1024;
+const MAX_META_BYTES: usize = 64 * 1024;
+
+#[derive(Clone, Copy)]
+struct FetchLimits {
+    connect: Duration,
+    idle: Duration,
+    total: Duration,
+    max_bytes: usize,
+}
+
+const META_LIMITS: FetchLimits = FetchLimits {
+    connect: Duration::from_secs(10),
+    idle: Duration::from_secs(10),
+    total: Duration::from_secs(20),
+    max_bytes: MAX_META_BYTES,
+};
+
+const INDEX_LIMITS: FetchLimits = FetchLimits {
+    connect: Duration::from_secs(15),
+    idle: Duration::from_secs(30),
+    total: Duration::from_secs(120),
+    max_bytes: MAX_INDEX_BYTES,
+};
+
+#[derive(Debug)]
+enum FetchOutcome {
+    NotModified,
+    Success { text: String, etag: Option<String> },
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,6 +62,8 @@ pub struct RegistryMeta {
     pub etag: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index_hash: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fetched_via: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -45,6 +79,8 @@ struct UpdateState {
     source_url: Option<String>,
     #[serde(default)]
     etag: Option<String>,
+    #[serde(default)]
+    etag_url: Option<String>,
     #[serde(default)]
     checked_at: Option<String>,
     #[serde(default)]
@@ -188,18 +224,28 @@ pub fn official_index_url() -> Option<String> {
     official_index_url_for(&repo, &official_branch())
 }
 
-pub fn resolve_registry_url(config: &SkillpackConfig) -> String {
+fn explicit_registry_url(config: &SkillpackConfig) -> Option<String> {
     if let Some(url) = &config.registry.url {
         if !url.is_empty() {
-            return url.clone();
+            return Some(url.clone());
         }
     }
     if let Ok(value) = std::env::var("SKILLPACK_REGISTRY_URL") {
         if !value.trim().is_empty() {
-            return value;
+            return Some(value);
         }
     }
-    official_index_url().unwrap_or_default()
+    None
+}
+
+pub fn resolve_registry_url(config: &SkillpackConfig) -> String {
+    explicit_registry_url(config)
+        .or_else(official_index_url)
+        .unwrap_or_default()
+}
+
+fn allow_registry_mirror(config: &SkillpackConfig) -> bool {
+    explicit_registry_url(config).is_none()
 }
 
 pub fn is_custom_registry(config: &SkillpackConfig) -> bool {
@@ -213,6 +259,126 @@ pub fn is_custom_registry(config: &SkillpackConfig) -> bool {
 
 fn cache_source_matches(meta: &RegistryMeta, effective_url: &str) -> bool {
     !effective_url.is_empty() && meta.source_url == effective_url
+}
+
+fn jsdelivr_mirror_url(url: &str) -> Option<String> {
+    let parsed = url::Url::parse(url).ok()?;
+    if parsed.scheme() != "https" || parsed.host_str() != Some("raw.githubusercontent.com") {
+        return None;
+    }
+    let path = parsed.path().trim_start_matches('/');
+    let parts: Vec<&str> = path.split('/').collect();
+    if parts.len() < 4 || parts.iter().any(|part| part.is_empty()) {
+        return None;
+    }
+    Some(format!(
+        "https://cdn.jsdelivr.net/gh/{}/{}@{}/{}",
+        parts[0],
+        parts[1],
+        parts[2],
+        parts[3..].join("/")
+    ))
+}
+
+pub fn registry_candidates(url: &str, allow_mirror: bool) -> Vec<String> {
+    let mut candidates = vec![url.to_string()];
+    if allow_mirror {
+        if let Some(mirror) = jsdelivr_mirror_url(url) {
+            if mirror != url {
+                candidates.push(mirror);
+            }
+        }
+    }
+    candidates
+}
+
+fn source_label(url: &str) -> String {
+    url::Url::parse(url)
+        .ok()
+        .and_then(|parsed| parsed.host_str().map(str::to_string))
+        .unwrap_or_else(|| "registry".to_string())
+}
+
+fn meta_request_candidates(
+    config: &SkillpackConfig,
+    index_url: &str,
+    allow_mirror: bool,
+) -> Vec<String> {
+    let Some(meta_url) = resolve_meta_url(config, index_url) else {
+        return Vec::new();
+    };
+    let explicit_meta = config
+        .registry
+        .meta_url
+        .as_deref()
+        .map(|value| !value.is_empty())
+        .unwrap_or(false);
+    registry_candidates(&meta_url, allow_mirror && !explicit_meta)
+}
+
+async fn fetch_text_candidate(
+    url: &str,
+    etag: Option<&str>,
+    limits: FetchLimits,
+) -> AppResult<FetchOutcome> {
+    let client = Client::builder()
+        .connect_timeout(limits.connect)
+        .timeout(limits.total)
+        .build()?;
+    let mut request = client.get(url);
+    if let Some(etag) = etag {
+        if !etag.is_empty() {
+            request = request.header("if-none-match", etag);
+        }
+    }
+    let response = tokio::time::timeout(limits.total, request.send())
+        .await
+        .map_err(|_| AppError::environment("registry request timed out"))??;
+    if response.status().as_u16() == 304 {
+        return Ok(FetchOutcome::NotModified);
+    }
+    if !response.status().is_success() {
+        return Err(AppError::environment(format!(
+            "registry request failed: HTTP {}",
+            response.status().as_u16()
+        )));
+    }
+    if let Some(length) = response.content_length() {
+        if length > limits.max_bytes as u64 {
+            return Err(AppError::config("registry response is too large"));
+        }
+    }
+    let etag = response
+        .headers()
+        .get(ETAG_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_string);
+    let deadline = Instant::now() + limits.total;
+    let mut stream = response.bytes_stream();
+    let mut bytes: Vec<u8> = Vec::new();
+    loop {
+        let now = Instant::now();
+        if now >= deadline {
+            return Err(AppError::environment("registry response body timed out"));
+        }
+        let wait = limits.idle.min(deadline - now);
+        let next = tokio::time::timeout(wait, stream.next())
+            .await
+            .map_err(|_| AppError::environment("registry response body timed out"))?;
+        match next {
+            Some(Ok(chunk)) => {
+                bytes.extend_from_slice(&chunk);
+                if bytes.len() > limits.max_bytes {
+                    return Err(AppError::config("registry response is too large"));
+                }
+            }
+            Some(Err(error)) => return Err(AppError::environment(error.to_string())),
+            None => break,
+        }
+    }
+    let text = String::from_utf8(bytes)
+        .map_err(|_| AppError::config("registry response is not valid UTF-8"))?;
+    Ok(FetchOutcome::Success { text, etag })
 }
 
 fn assert_url(url: &str) -> AppResult<()> {
@@ -346,22 +512,20 @@ async fn fetch_and_store_index_meta(
     config: &SkillpackConfig,
     index: &RegistryIndex,
 ) -> AppResult<IndexMeta> {
-    let url = resolve_meta_url(config, &index.registry_url);
+    let candidates =
+        meta_request_candidates(config, &index.registry_url, allow_registry_mirror(config));
     let mut meta: Option<IndexMeta> = None;
-    if let Some(url) = url {
-        if assert_url(&url).is_ok() {
-            let client = Client::builder()
-                .timeout(Duration::from_millis(20_000))
-                .build()?;
-            if let Ok(response) = client.get(&url).send().await {
-                if response.status().is_success() {
-                    if let Ok(text) = response.text().await {
-                        if text.len() <= 64 * 1024 {
-                            if let Ok(parsed) = parse_meta(&text) {
-                                meta = Some(parsed);
-                            }
-                        }
-                    }
+    for candidate in candidates {
+        if assert_url(&candidate).is_err() {
+            continue;
+        }
+        if let Ok(FetchOutcome::Success { text, .. }) =
+            fetch_text_candidate(&candidate, None, META_LIMITS).await
+        {
+            if text.len() <= MAX_META_BYTES {
+                if let Ok(parsed) = parse_meta(&text) {
+                    meta = Some(parsed);
+                    break;
                 }
             }
         }
@@ -377,6 +541,7 @@ async fn write_update_state(home: &str, state: &UpdateState) -> AppResult<()> {
     Ok(())
 }
 
+#[allow(clippy::too_many_lines)]
 pub async fn check_index_update(home: &str, config: &SkillpackConfig) -> RegistryUpdateStatus {
     let index_url = resolve_registry_url(config);
     let meta_url = if index_url.is_empty() {
@@ -400,94 +565,113 @@ pub async fn check_index_update(home: &str, config: &SkillpackConfig) -> Registr
             error: Some("not configured".to_string()),
         };
     };
+    let candidates = meta_request_candidates(config, &index_url, allow_registry_mirror(config));
     let result: AppResult<RegistryUpdateStatus> = async {
-        assert_url(&meta_url)?;
         let stored_state = read_update_state(home).await;
         let state = if stored_state.source_url.as_deref() == Some(meta_url.as_str()) {
             stored_state
         } else {
             UpdateState::default()
         };
-        let mut request = Client::builder()
-            .timeout(Duration::from_millis(20_000))
-            .build()?
-            .get(&meta_url);
-        if let Some(etag) = &state.etag {
-            if !etag.is_empty() {
-                request = request.header("if-none-match", etag);
+        let mut errors: Vec<String> = Vec::new();
+        for candidate in &candidates {
+            if let Err(error) = assert_url(candidate) {
+                errors.push(format!("{}: {}", source_label(candidate), error.message));
+                continue;
+            }
+            let etag = if state.source_url.as_deref() == Some(meta_url.as_str()) {
+                let matches = state
+                    .etag_url
+                    .as_deref()
+                    .map(|url| url == candidate.as_str())
+                    .unwrap_or(candidate == &meta_url);
+                if matches {
+                    state.etag.clone()
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            match fetch_text_candidate(candidate, etag.as_deref(), META_LIMITS).await {
+                Ok(FetchOutcome::NotModified) => {
+                    let remote = state.remote.clone();
+                    let next = UpdateState {
+                        source_url: Some(meta_url.clone()),
+                        etag: state.etag.clone(),
+                        etag_url: Some(candidate.clone()),
+                        checked_at: Some(checked_at.clone()),
+                        remote: remote.clone(),
+                    };
+                    write_update_state(home, &next).await?;
+                    let available = remote
+                        .as_ref()
+                        .map(|remote| is_update_available(local.as_ref(), remote))
+                        .unwrap_or(false);
+                    let remote_status = remote.as_ref().map(|remote| RegistryUpdateRemote {
+                        generated_at: remote.generated_at.clone(),
+                        entry_count: remote.entry_count,
+                        index_hash: remote.index_hash.clone(),
+                    });
+                    return Ok(RegistryUpdateStatus {
+                        available,
+                        checked_at: checked_at.clone(),
+                        local: local_state.clone(),
+                        remote: remote_status,
+                        error: None,
+                    });
+                }
+                Ok(FetchOutcome::Success { text, etag }) => {
+                    if text.len() > MAX_META_BYTES {
+                        errors.push(format!("{}: meta too large", source_label(candidate)));
+                        continue;
+                    }
+                    let remote_meta = match parse_meta(&text) {
+                        Ok(meta) => meta,
+                        Err(error) => {
+                            errors.push(format!(
+                                "{}: {}",
+                                source_label(candidate),
+                                error.message
+                            ));
+                            continue;
+                        }
+                    };
+                    let summary = summarize_meta(&remote_meta);
+                    let next = UpdateState {
+                        source_url: Some(meta_url.clone()),
+                        etag,
+                        etag_url: Some(candidate.clone()),
+                        checked_at: Some(checked_at.clone()),
+                        remote: Some(summary.clone()),
+                    };
+                    write_update_state(home, &next).await?;
+                    return Ok(RegistryUpdateStatus {
+                        available: is_update_available(local.as_ref(), &summary),
+                        checked_at: checked_at.clone(),
+                        local: local_state.clone(),
+                        remote: Some(RegistryUpdateRemote {
+                            generated_at: summary.generated_at.clone(),
+                            entry_count: summary.entry_count,
+                            index_hash: summary.index_hash.clone(),
+                        }),
+                        error: None,
+                    });
+                }
+                Err(error) => {
+                    errors.push(format!("{}: {}", source_label(candidate), error.message));
+                }
             }
         }
-        let response = request.send().await?;
-        if response.status().as_u16() == 304 {
-            let remote = state.remote.clone();
-            let next = UpdateState {
-                source_url: Some(meta_url.clone()),
-                etag: state.etag.clone(),
-                checked_at: Some(checked_at.clone()),
-                remote: remote.clone(),
-            };
-            write_update_state(home, &next).await?;
-            let available = remote
-                .as_ref()
-                .map(|remote| is_update_available(local.as_ref(), remote))
-                .unwrap_or(false);
-            let remote_status = remote.as_ref().map(|remote| RegistryUpdateRemote {
-                generated_at: remote.generated_at.clone(),
-                entry_count: remote.entry_count,
-                index_hash: remote.index_hash.clone(),
-            });
-            return Ok(RegistryUpdateStatus {
-                available,
-                checked_at: checked_at.clone(),
-                local: local_state.clone(),
-                remote: remote_status,
-                error: None,
-            });
-        }
-        if !response.status().is_success() {
-            let status = response.status().as_u16();
-            return Ok(RegistryUpdateStatus {
-                available: false,
-                checked_at: checked_at.clone(),
-                local: local_state.clone(),
-                remote: None,
-                error: Some(format!("HTTP {status}")),
-            });
-        }
-        let etag = response
-            .headers()
-            .get(ETAG_HEADER)
-            .and_then(|value| value.to_str().ok())
-            .map(|value| value.to_string());
-        let text = response.text().await?;
-        if text.len() > 64 * 1024 {
-            return Ok(RegistryUpdateStatus {
-                available: false,
-                checked_at: checked_at.clone(),
-                local: local_state.clone(),
-                remote: None,
-                error: Some("meta too large".to_string()),
-            });
-        }
-        let remote_meta = parse_meta(&text)?;
-        let summary = summarize_meta(&remote_meta);
-        let next = UpdateState {
-            source_url: Some(meta_url.clone()),
-            etag,
-            checked_at: Some(checked_at.clone()),
-            remote: Some(summary.clone()),
-        };
-        write_update_state(home, &next).await?;
         Ok(RegistryUpdateStatus {
-            available: is_update_available(local.as_ref(), &summary),
+            available: false,
             checked_at: checked_at.clone(),
             local: local_state.clone(),
-            remote: Some(RegistryUpdateRemote {
-                generated_at: summary.generated_at.clone(),
-                entry_count: summary.entry_count,
-                index_hash: summary.index_hash.clone(),
-            }),
-            error: None,
+            remote: None,
+            error: Some(format!(
+                "all registry sources failed ({})",
+                errors.join("; ")
+            )),
         })
     }
     .await;
@@ -669,6 +853,7 @@ async fn read_bundled_cache() -> RegistryCache {
                 fetched_at: None,
                 etag: None,
                 index_hash: None,
+                fetched_via: None,
             }),
         },
         Err(_) => RegistryCache {
@@ -757,70 +942,77 @@ async fn write_registry_cache(
     Ok(())
 }
 
+#[allow(clippy::too_many_lines)]
 pub async fn refresh_registry(home: &str, config: &SkillpackConfig) -> AppResult<RegistryIndex> {
     let url = resolve_registry_url(config);
     if url.is_empty() {
         return Err(AppError::config("registry URL is not configured"));
     }
     assert_url(&url)?;
+    let candidates = registry_candidates(&url, allow_registry_mirror(config));
     let cached = read_registry_cache_for(home, config).await?;
-    let mut request = Client::builder()
-        .timeout(Duration::from_millis(20_000))
-        .build()?
-        .get(&url);
-    if let Some(meta) = &cached.meta {
-        if cache_source_matches(meta, &url) {
-            if let Some(etag) = &meta.etag {
-                if !etag.is_empty() {
-                    request = request.header("if-none-match", etag);
+    let mut errors: Vec<String> = Vec::new();
+    for candidate in &candidates {
+        if let Err(error) = assert_url(candidate) {
+            errors.push(format!("{}: {}", source_label(candidate), error.message));
+            continue;
+        }
+        let etag = cached
+            .meta
+            .as_ref()
+            .filter(|meta| {
+                cache_source_matches(meta, &url)
+                    && meta
+                        .fetched_via
+                        .as_deref()
+                        .unwrap_or(meta.source_url.as_str())
+                        == candidate.as_str()
+            })
+            .and_then(|meta| meta.etag.clone());
+        match fetch_text_candidate(candidate, etag.as_deref(), INDEX_LIMITS).await {
+            Ok(FetchOutcome::NotModified) => {
+                if let Some(index) = cached.index.clone() {
+                    return Ok(index);
                 }
+                errors.push(format!("{}: not modified but no cached index", source_label(candidate)));
+            }
+            Ok(FetchOutcome::Success { text, etag }) => {
+                let index = match parse_registry_index(&text, &url) {
+                    Ok(index) => index,
+                    Err(error) => {
+                        errors.push(format!("{}: {}", source_label(candidate), error.message));
+                        continue;
+                    }
+                };
+                let index_hash = derive_index_meta(&index).index_hash;
+                let meta = RegistryMeta {
+                    source_url: url.clone(),
+                    fetched_at: Some(now_iso()),
+                    etag,
+                    index_hash: Some(index_hash),
+                    fetched_via: Some(candidate.clone()),
+                };
+                write_registry_cache(home, &index, &meta).await?;
+                let stored_meta = fetch_and_store_index_meta(home, config, &index).await?;
+                let state = UpdateState {
+                    source_url: resolve_meta_url(config, &url),
+                    etag: None,
+                    etag_url: None,
+                    checked_at: Some(now_iso()),
+                    remote: Some(summarize_meta(&stored_meta)),
+                };
+                write_update_state(home, &state).await?;
+                return Ok(index);
+            }
+            Err(error) => {
+                errors.push(format!("{}: {}", source_label(candidate), error.message));
             }
         }
     }
-    let response = request.send().await?;
-    if response.status().as_u16() == 304 {
-        if let Some(index) = cached.index {
-            return Ok(index);
-        }
-    }
-    if !response.status().is_success() {
-        return Err(AppError::environment(format!(
-            "registry refresh failed: HTTP {}",
-            response.status().as_u16()
-        )));
-    }
-    if let Some(length) = response.content_length() {
-        if length > 10 * 1024 * 1024 {
-            return Err(AppError::config("registry index is too large"));
-        }
-    }
-    let etag = response
-        .headers()
-        .get(ETAG_HEADER)
-        .and_then(|value| value.to_str().ok())
-        .map(|value| value.to_string());
-    let text = response.text().await?;
-    if text.len() > 10 * 1024 * 1024 {
-        return Err(AppError::config("registry index is too large"));
-    }
-    let index = parse_registry_index(&text, &url)?;
-    let index_hash = derive_index_meta(&index).index_hash;
-    let meta = RegistryMeta {
-        source_url: url.clone(),
-        fetched_at: Some(now_iso()),
-        etag,
-        index_hash: Some(index_hash),
-    };
-    write_registry_cache(home, &index, &meta).await?;
-    let stored_meta = fetch_and_store_index_meta(home, config, &index).await?;
-    let state = UpdateState {
-        source_url: resolve_meta_url(config, &url),
-        etag: None,
-        checked_at: Some(now_iso()),
-        remote: Some(summarize_meta(&stored_meta)),
-    };
-    write_update_state(home, &state).await?;
-    Ok(index)
+    Err(AppError::environment(format!(
+        "all registry sources failed ({})",
+        errors.join("; ")
+    )))
 }
 
 pub async fn get_registry_status(
@@ -871,4 +1063,93 @@ pub async fn get_registry_status(
         update_available,
         remote_entry_count: state.remote.map(|remote| remote.entry_count),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    fn local_limits(max_bytes: usize, total_ms: u64) -> FetchLimits {
+        FetchLimits {
+            connect: Duration::from_millis(500),
+            idle: Duration::from_millis(500),
+            total: Duration::from_millis(total_ms),
+            max_bytes,
+        }
+    }
+
+    #[tokio::test]
+    async fn fetch_text_candidate_reads_body_and_enforces_size_limit() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buffer = [0u8; 1024];
+            let _ = socket.read(&mut buffer).await;
+            socket
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Type: application/json\r\n\r\nhello",
+                )
+                .await
+                .unwrap();
+        });
+        let outcome = fetch_text_candidate(
+            &format!("http://{address}/index.json"),
+            None,
+            local_limits(16, 2000),
+        )
+        .await
+        .unwrap();
+        match outcome {
+            FetchOutcome::Success { text, .. } => assert_eq!(text, "hello"),
+            FetchOutcome::NotModified => panic!("unexpected not modified"),
+        }
+        server.await.unwrap();
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buffer = [0u8; 1024];
+            let _ = socket.read(&mut buffer).await;
+            socket
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 11\r\nContent-Type: application/json\r\n\r\nhello world",
+                )
+                .await
+                .unwrap();
+        });
+        let error = fetch_text_candidate(
+            &format!("http://{address}/index.json"),
+            None,
+            local_limits(5, 2000),
+        )
+        .await;
+        assert!(error.is_err());
+        let _ = server.await;
+    }
+
+    #[tokio::test]
+    async fn fetch_text_candidate_times_out_when_server_stalls() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buffer = [0u8; 1024];
+            let _ = socket.read(&mut buffer).await;
+            tokio::time::sleep(Duration::from_millis(300)).await;
+        });
+        let started = Instant::now();
+        let result = fetch_text_candidate(
+            &format!("http://{address}/index.json"),
+            None,
+            local_limits(16, 50),
+        )
+        .await;
+        assert!(result.is_err());
+        assert!(started.elapsed() < Duration::from_millis(250));
+        let _ = server.await;
+    }
 }
