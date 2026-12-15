@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-14T06:51:30.985Z",
-  "entryCount": 695,
+  "generatedAt": "2026-12-15T08:45:22.242Z",
+  "entryCount": 698,
   "tierCounts": {
-    "official": 55,
+    "official": 54,
     "verified": 0,
-    "community": 640,
+    "community": 644,
     "blocked": 0
   },
   "sources": [
@@ -42,6 +42,11 @@
     },
     {
       "id": "coreyhaines31-marketingskills",
+      "type": "repo",
+      "count": 1
+    },
+    {
+      "id": "egonex-understand-anything",
       "type": "repo",
       "count": 1
     },
@@ -110,7 +115,7 @@
     {
       "id": "tradermonty-claude-trading-skills",
       "type": "repo",
-      "count": 103
+      "count": 105
     },
     {
       "id": "wondelai-skills",
@@ -118,6 +123,6 @@
       "count": 142
     }
   ],
-  "indexHash": "b201365d786a2cd4a9482fd8e6e7bed0352a13b7aadca6abc8ef8676fc818010",
-  "indexUrl": "https://raw.githubusercontent.com/OWNER/REPO/main/registry/index.json"
+  "indexHash": "26f11087e1259d06dd21d8d2018f94cdae8c415ffee7671ae1f136da80a87260",
+  "indexUrl": "https://raw.githubusercontent.com/CildCo/skillpack/main/registry/index.json"
 }
