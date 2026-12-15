@@ -1,0 +1,179 @@
+sources:
+  - id: anthropics-skills
+    type: github-repo
+    repo: anthropics/skills
+    ref: main
+    tier: official
+    include: ["skills/**"]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: anthropics-claude-plugins-official
+    type: github-repo
+    repo: anthropics/claude-plugins-official
+    ref: main
+    tier: official
+    include: ["**/SKILL.md"]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: obra-superpowers
+    type: github-repo
+    repo: obra/superpowers
+    ref: main
+    tier: community
+    include: ["skills/**"]
+    compatibility: { claude: native, codex: native, continue: unknown }
+  - id: tradermonty-claude-trading-skills
+    type: github-repo
+    repo: tradermonty/claude-trading-skills
+    ref: main
+    tier: community
+    include: ["**/SKILL.md"]
+    categories: [finance]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: alirezarezvani-claude-skills
+    type: github-repo
+    repo: alirezarezvani/claude-skills
+    ref: main
+    tier: community
+    include: ["**/SKILL.md"]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: jeffallan-claude-skills
+    type: github-repo
+    repo: Jeffallan/claude-skills
+    ref: main
+    tier: community
+    include: ["**/SKILL.md"]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: mrgoonie-claudekit-skills
+    type: github-repo
+    repo: mrgoonie/claudekit-skills
+    ref: main
+    tier: community
+    include: ["**/SKILL.md"]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: davila7-claude-code-templates
+    type: github-monorepo
+    repo: davila7/claude-code-templates
+    ref: main
+    tier: community
+    include: ["**/SKILL.md"]
+    fetch: archive
+    maxArchiveBytes: 500000000
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+    enabled: false
+  - id: j-nowcow-awesome-korean-agent-skills
+    type: directory
+    url: https://github.com/J-nowcow/awesome-korean-agent-skills
+    links: directories/j-nowcow.yaml
+    tier: community
+    submittedBy: J-nowcow/awesome-korean-agent-skills
+  - id: ponytail
+    type: github-repo
+    repo: DietrichGebert/ponytail
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["skills/**"]
+    categories: [engineering]
+    compatibility: { claude: native, codex: native, continue: unknown }
+  - id: k-dense-scientific-agent-skills
+    type: github-repo
+    repo: K-Dense-AI/scientific-agent-skills
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["skills/**"]
+    fetch: sparse
+    categories: [science]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: wondelai-skills
+    type: github-repo
+    repo: wondelai/skills
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["**/SKILL.md"]
+    exclude: ["tests/**", "benchmarks/**", "examples/**", "node_modules/**"]
+    categories: [engineering, productivity]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: backnotprop-pstack
+    type: github-repo
+    repo: backnotprop/pstack
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["**/skills/**"]
+    exclude: ["node_modules/**"]
+    categories: [engineering]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: coreyhaines31-marketingskills
+    type: github-repo
+    repo: coreyhaines31/marketingskills
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["skills/**"]
+    categories: [marketing]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: addyosmani-agent-skills
+    type: github-repo
+    repo: addyosmani/agent-skills
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["skills/**"]
+    categories: [engineering]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: ciembor-agent-rules-books
+    type: github-repo
+    repo: ciembor/agent-rules-books
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["**/SKILL.md"]
+    exclude: ["tests/**", "benchmarks/**", "examples/**"]
+    categories: [engineering]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: egonex-understand-anything
+    type: github-repo
+    repo: Egonex-AI/Understand-Anything
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["understand-anything-plugin/skills/**"]
+    categories: [engineering]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: elementalsouls-claude-osint
+    type: github-repo
+    repo: elementalsouls/Claude-OSINT
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["skills/**"]
+    categories: [security]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: obsidianmd-obsidian-skills
+    type: github-repo
+    repo: obsidianmd/obsidian-skills
+    ref: main
+    tier: official
+    minStars: 1000
+    include: ["plugins/obsidian/skills/**"]
+    categories: [productivity]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: nextlevelbuilder-ui-ux-pro-max-skill
+    type: github-repo
+    repo: nextlevelbuilder/ui-ux-pro-max-skill
+    ref: main
+    tier: community
+    minStars: 1000
+    include: [".claude/skills/**"]
+    categories: [design]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: othmanadi-planning-with-files
+    type: github-repo
+    repo: OthmanAdi/planning-with-files
+    ref: main
+    tier: community
+    minStars: 1000
+    include: [".agents/skills/**"]
+    categories: [productivity]
+    compatibility: { claude: native, codex: unknown, continue: unknown }

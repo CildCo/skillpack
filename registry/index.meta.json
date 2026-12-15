@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-14T06:51:30.985Z",
+  "entryCount": 695,
+  "tierCounts": {
+    "official": 55,
+    "verified": 0,
+    "community": 640,
+    "blocked": 0
+  },
+  "sources": [
+    {
+      "id": "addyosmani-agent-skills",
+      "type": "repo",
+      "count": 1
+    },
+    {
+      "id": "alirezarezvani-claude-skills",
+      "type": "repo",
+      "count": 124
+    },
+    {
+      "id": "anthropics-claude-plugins-official",
+      "type": "repo",
+      "count": 35
+    },
+    {
+      "id": "anthropics-skills",
+      "type": "repo",
+      "count": 19
+    },
+    {
+      "id": "ciembor-agent-rules-books",
+      "type": "repo",
+      "count": 14
+    },
+    {
+      "id": "claude-plugins-dev",
+      "type": "marketplace",
+      "count": 0,
+      "url": "https://claude-plugins.dev/"
+    },
+    {
+      "id": "coreyhaines31-marketingskills",
+      "type": "repo",
+      "count": 1
+    },
+    {
+      "id": "elementalsouls-claude-osint",
+      "type": "repo",
+      "count": 9
+    },
+    {
+      "id": "j-nowcow-awesome-korean-agent-skills-bear2u-my-skills",
+      "type": "repo",
+      "count": 31
+    },
+    {
+      "id": "j-nowcow-awesome-korean-agent-skills-elementalsouls-claude-bughunter",
+      "type": "repo",
+      "count": 1
+    },
+    {
+      "id": "jeffallan-claude-skills",
+      "type": "repo",
+      "count": 1
+    },
+    {
+      "id": "k-dense-scientific-agent-skills",
+      "type": "repo",
+      "count": 177
+    },
+    {
+      "id": "mrgoonie-claudekit-skills",
+      "type": "repo",
+      "count": 33
+    },
+    {
+      "id": "nextlevelbuilder-ui-ux-pro-max-skill",
+      "type": "repo",
+      "count": 1
+    },
+    {
+      "id": "obra-superpowers",
+      "type": "repo",
+      "count": 1
+    },
+    {
+      "id": "obsidianmd-obsidian-skills",
+      "type": "repo",
+      "count": 1
+    },
+    {
+      "id": "ponytail",
+      "type": "repo",
+      "count": 1
+    },
+    {
+      "id": "skills-sh",
+      "type": "marketplace",
+      "count": 0,
+      "url": "https://skills.sh/"
+    },
+    {
+      "id": "skillsmp",
+      "type": "marketplace",
+      "count": 0,
+      "url": "https://skillsmp.com/"
+    },
+    {
+      "id": "tradermonty-claude-trading-skills",
+      "type": "repo",
+      "count": 103
+    },
+    {
+      "id": "wondelai-skills",
+      "type": "repo",
+      "count": 142
+    }
+  ],
+  "indexHash": "b201365d786a2cd4a9482fd8e6e7bed0352a13b7aadca6abc8ef8676fc818010",
+  "indexUrl": "https://raw.githubusercontent.com/OWNER/REPO/main/registry/index.json"
+}

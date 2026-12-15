@@ -1,0 +1,32 @@
+name: Skill submission
+description: Propose a skill for the curated registry
+title: "skill: "
+labels: ["registry:submission"]
+body:
+  - type: input
+    id: repo
+    attributes:
+      label: GitHub repository
+      placeholder: owner/repo
+    validations:
+      required: true
+  - type: input
+    id: path
+    attributes:
+      label: Skill path in the repository
+      placeholder: skills/my-skill
+    validations:
+      required: true
+  - type: input
+    id: license
+    attributes:
+      label: License
+      placeholder: MIT
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What it does and which agents you tested
+    validations:
+      required: true

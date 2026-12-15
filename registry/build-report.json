@@ -1,0 +1,247 @@
+{
+  "generatedAt": "2026-12-14T03:24:52.452Z",
+  "entryCount": 695,
+  "skipped": [],
+  "dropped": [
+    {
+      "id": "anthropics-claude-plugins-official-package-plugins-lua-lsp",
+      "name": "lua-lsp",
+      "path": "plugins/lua-lsp"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-plugins-php-lsp",
+      "name": "php-lsp",
+      "path": "plugins/php-lsp"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-plugins-ruby-lsp",
+      "name": "ruby-lsp",
+      "path": "plugins/ruby-lsp"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-plugins-gopls-lsp",
+      "name": "gopls-lsp",
+      "path": "plugins/gopls-lsp"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-plugins-jdtls-lsp",
+      "name": "jdtls-lsp",
+      "path": "plugins/jdtls-lsp"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-plugins-swift-lsp",
+      "name": "swift-lsp",
+      "path": "plugins/swift-lsp"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-plugins-clangd-lsp",
+      "name": "clangd-lsp",
+      "path": "plugins/clangd-lsp"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-plugins-csharp-lsp",
+      "name": "csharp-lsp",
+      "path": "plugins/csharp-lsp"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-plugins-kotlin-lsp",
+      "name": "kotlin-lsp",
+      "path": "plugins/kotlin-lsp"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-plugins-pyright-lsp",
+      "name": "pyright-lsp",
+      "path": "plugins/pyright-lsp"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-plugins-typescript-lsp",
+      "name": "typescript-lsp",
+      "path": "plugins/typescript-lsp"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-external-plugins-github",
+      "name": "github",
+      "path": "external_plugins/github"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-external-plugins-gitlab",
+      "name": "gitlab",
+      "path": "external_plugins/gitlab"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-external-plugins-linear",
+      "name": "linear",
+      "path": "external_plugins/linear"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-external-plugins-serena",
+      "name": "serena",
+      "path": "external_plugins/serena"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-external-plugins-context7",
+      "name": "context7",
+      "path": "external_plugins/context7"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-external-plugins-fakechat",
+      "name": "fakechat",
+      "path": "external_plugins/fakechat"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-external-plugins-firebase",
+      "name": "firebase",
+      "path": "external_plugins/firebase"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-plugins-rust-analyzer-lsp",
+      "name": "rust-analyzer-lsp",
+      "path": "plugins/rust-analyzer-lsp"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-external-plugins-terraform",
+      "name": "terraform",
+      "path": "external_plugins/terraform"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-external-plugins-playwright",
+      "name": "playwright",
+      "path": "external_plugins/playwright"
+    },
+    {
+      "id": "anthropics-claude-plugins-official-package-external-plugins-laravel-boost",
+      "name": "laravel-boost",
+      "path": "external_plugins/laravel-boost"
+    },
+    {
+      "id": "mrgoonie-claudekit-skills-package-plugins-meta-tools",
+      "name": "meta-tools",
+      "path": "plugins/meta-tools"
+    },
+    {
+      "id": "mrgoonie-claudekit-skills-package-plugins-ai-ml-tools",
+      "name": "ai-ml-tools",
+      "path": "plugins/ai-ml-tools"
+    },
+    {
+      "id": "mrgoonie-claudekit-skills-package-plugins-media-tools",
+      "name": "media-tools",
+      "path": "plugins/media-tools"
+    },
+    {
+      "id": "mrgoonie-claudekit-skills-package-plugins-devops-tools",
+      "name": "devops-tools",
+      "path": "plugins/devops-tools"
+    },
+    {
+      "id": "mrgoonie-claudekit-skills-package-plugins-backend-tools",
+      "name": "backend-tools",
+      "path": "plugins/backend-tools"
+    },
+    {
+      "id": "mrgoonie-claudekit-skills-package-plugins-web-dev-tools",
+      "name": "web-dev-tools",
+      "path": "plugins/web-dev-tools"
+    },
+    {
+      "id": "mrgoonie-claudekit-skills-package-plugins-platform-tools",
+      "name": "platform-tools",
+      "path": "plugins/platform-tools"
+    },
+    {
+      "id": "mrgoonie-claudekit-skills-package-plugins-research-tools",
+      "name": "research-tools",
+      "path": "plugins/research-tools"
+    },
+    {
+      "id": "mrgoonie-claudekit-skills-package-plugins-debugging-tools",
+      "name": "debugging-tools",
+      "path": "plugins/debugging-tools"
+    },
+    {
+      "id": "mrgoonie-claudekit-skills-package-plugins-specialized-tools",
+      "name": "specialized-tools",
+      "path": "plugins/specialized-tools"
+    },
+    {
+      "id": "mrgoonie-claudekit-skills-package-plugins-document-processing",
+      "name": "document-processing",
+      "path": "plugins/document-processing"
+    },
+    {
+      "id": "mrgoonie-claudekit-skills-package-plugins-problem-solving-tools",
+      "name": "problem-solving-tools",
+      "path": "plugins/problem-solving-tools"
+    }
+  ],
+  "failures": [
+    {
+      "repo": "tradermonty/claude-trading-skills/examples/weekly-trade-strategy/.claude/skills/economic-calendar-fetcher",
+      "message": "Nested mappings are not allowed in compact mappings at line 2, column 14:\n\ndescription: Fetch upcoming economic events and data releases using FMP API. Re…\n             ^\n"
+    },
+    {
+      "repo": "tradermonty/claude-trading-skills/examples/weekly-trade-strategy/skills/economic-calendar-fetcher",
+      "message": "Nested mappings are not allowed in compact mappings at line 2, column 14:\n\ndescription: Fetch upcoming economic events and data releases using FMP API. Re…\n             ^\n"
+    },
+    {
+      "repo": "mrgoonie/claudekit-skills/.claude/skills/claude-code",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "mrgoonie/claudekit-skills/.claude/skills/debugging/defense-in-depth",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "mrgoonie/claudekit-skills/.claude/skills/debugging/root-cause-tracing",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "mrgoonie/claudekit-skills/.claude/skills/debugging/systematic-debugging",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "mrgoonie/claudekit-skills/.claude/skills/debugging/verification-before-completion",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "mrgoonie/claudekit-skills/.claude/skills/google-adk-python",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "mrgoonie/claudekit-skills/.claude/skills/problem-solving/collision-zone-thinking",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "mrgoonie/claudekit-skills/.claude/skills/problem-solving/inversion-exercise",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "mrgoonie/claudekit-skills/.claude/skills/problem-solving/meta-pattern-recognition",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "mrgoonie/claudekit-skills/.claude/skills/problem-solving/scale-game",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "mrgoonie/claudekit-skills/.claude/skills/problem-solving/simplification-cascades",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "mrgoonie/claudekit-skills/.claude/skills/problem-solving/when-stuck",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "bear2u/my-skills/skills/meta-prompt-generator",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "Egonex-AI/Understand-Anything",
+      "message": "terminated"
+    },
+    {
+      "repo": "OthmanAdi/planning-with-files",
+      "message": "GitHub commit lookup failed for OthmanAdi/planning-with-files@main: 422"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+links:
+  - repo: elementalsouls/Claude-BugHunter
+    ref: main
+    include: ["**/SKILL.md"]
+    tier: community
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - repo: bear2u/my-skills
+    ref: master
+    include: ["**/SKILL.md"]
+    tier: community
+    compatibility: { claude: native, codex: unknown, continue: unknown }

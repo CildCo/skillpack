@@ -1,0 +1,13 @@
+marketplaces:
+  - id: skills-sh
+    name: skills.sh
+    url: https://skills.sh/
+    note: Community skill directory. Discovery only; installs resolve to the original GitHub source.
+  - id: skillsmp
+    name: SkillsMP
+    url: https://skillsmp.com/
+    note: Skill marketplace. Discovery only; installs resolve to the original GitHub source.
+  - id: claude-plugins-dev
+    name: Claude Plugins
+    url: https://claude-plugins.dev/
+    note: Plugin and skill directory. Discovery only; installs resolve to the original GitHub source.

@@ -1,0 +1,43 @@
+[package]
+name = "skillpack"
+version = "0.3.0"
+description = "Local-first desktop manager for agent skills"
+authors = ["skillpack contributors"]
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "skillpack_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "skillpack"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+sha2 = "0.10"
+hex = "0.4"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+tokio = { version = "1", features = ["fs", "time", "sync", "process", "io-util", "macros", "rt-multi-thread"] }
+tar = "0.4"
+flate2 = "1"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+hostname = "0.4"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+percent-encoding = "2"
+futures-util = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_DataExchange", "Win32_System_Memory"] }

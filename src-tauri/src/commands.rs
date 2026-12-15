@@ -1,0 +1,1691 @@
+use crate::components_install::{
+    component_status, install_package_components, preview_package_components,
+    remove_package_components, InstallComponentsOptions,
+};
+use crate::config::{
+    config_path, diff_target_paths, load_config, parse_config, reset_config, save_config,
+    write_config,
+};
+use crate::consistency::{check_consistency, ConsistencyReport};
+use crate::content::{
+    check_content, content_would_block, requires_content_confirmation, ScanOptions,
+};
+use crate::doctor::run_doctor;
+use crate::error::{AppError, AppResult};
+use crate::favorites::{load_favorites, save_favorites, FavoriteSkill};
+use crate::host_verify::verify_host_skill;
+use crate::install::{add_skill, inspect_skill, InstallOptions};
+use crate::installed::list_installed_packages;
+use crate::lockfile::{export_lock_path, read_lock, write_lock};
+use crate::logger::Logger;
+use crate::native::native_labels;
+use crate::operations::{
+    list_installed, prune_unreferenced_source_cache, remove_skill, sync_skills, RemoveSkillOptions,
+    SyncOptions, SyncSkillRequest,
+};
+use crate::process_lock::with_process_lock;
+use crate::progress::InstallProgress;
+use crate::registry_cache::{
+    check_index_update, clear_registry_index_cache, get_registry_status,
+    load_registry_translations_for, read_index_meta_for, read_registry_cache_for,
+    refresh_registry, slim_registry_index,
+};
+use crate::updates::{update_package, UpdatePackageOptions};
+use crate::registry_install::{install_from_registry, RegistryInstallOptions};
+use crate::skill_content::read_skill_content;
+use crate::skill_source::{open_skill_source, resolve_reveal_target, resolve_skill_source};
+use crate::target_scanner::{discover_skill_dirs, DiscoverOptions};
+use crate::targets::{detect_targets, is_known_skills_dir};
+use crate::types::{
+    AppInfo, AuditInstalledResult, InstalledOverview, InstalledSkill, RegistryTranslations,
+    SkillpackConfig, TargetStatus,
+};
+use regex::Regex;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::future::Future;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock, Mutex};
+use tauri::{AppHandle, State};
+use tokio::fs;
+
+pub struct AppState {
+    pub home: String,
+    pub real_home: String,
+    pub home_override: bool,
+    pub logger: Logger,
+    pub version: String,
+    pub install_cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
+}
+
+impl AppState {
+    pub fn new() -> Self {
+        let real_home = crate::util::real_home_dir();
+        let home_override = std::env::var("SKILLPACK_HOME")
+            .ok()
+            .filter(|value| !value.is_empty())
+            .is_some();
+        let home = if home_override {
+            std::env::var("SKILLPACK_HOME").unwrap_or_else(|_| real_home.clone())
+        } else {
+            real_home.clone()
+        };
+        let logger = Logger::new(&home);
+        Self {
+            home,
+            real_home,
+            home_override,
+            logger,
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            install_cancels: Mutex::new(HashMap::new()),
+        }
+    }
+}
+
+async fn logged<T, F>(state: &AppState, channel: &str, fut: F) -> AppResult<T>
+where
+    F: Future<Output = AppResult<T>>,
+{
+    let result = fut.await;
+    if let Err(error) = &result {
+        state.logger.log(
+            "error",
+            "ipc.error",
+            json!({ "channel": channel }),
+            Some(&error.message),
+        );
+    }
+    result
+}
+
+fn payload_value(payload: &Value) -> &Value {
+    payload.get("payload").unwrap_or(payload)
+}
+
+fn require_str(value: &Value, key: &str) -> AppResult<String> {
+    value
+        .get(key)
+        .and_then(|item| item.as_str())
+        .map(|item| item.to_string())
+        .ok_or_else(|| AppError::config(format!("{key} is required")))
+}
+
+fn optional_bool(value: &Value, key: &str) -> Option<bool> {
+    value.get(key).and_then(|item| item.as_bool())
+}
+
+fn require_bool(value: &Value, key: &str) -> AppResult<bool> {
+    value
+        .get(key)
+        .and_then(|item| item.as_bool())
+        .ok_or_else(|| AppError::config(format!("{key} is required")))
+}
+
+static TARGET_ID_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z0-9-]{1,64}$").unwrap());
+static SKILL_NAME_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$").unwrap());
+static LOG_EVENT_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[a-z0-9._-]{1,64}$").unwrap());
+
+fn validate_path(value: &str, key: &str) -> AppResult<String> {
+    if value.is_empty() || value.len() > 4096 {
+        return Err(AppError::config(format!("{key} is invalid")));
+    }
+    Ok(value.to_string())
+}
+
+fn parse_target_ids(value: &Value, key: &str, required: bool) -> AppResult<Vec<String>> {
+    let Some(items) = value.get(key).and_then(|item| item.as_array()) else {
+        if required {
+            return Err(AppError::config(format!("{key} is required")));
+        }
+        return Ok(Vec::new());
+    };
+    if required && items.is_empty() {
+        return Err(AppError::config(format!("{key} is required")));
+    }
+    let mut result = Vec::new();
+    for item in items {
+        let Some(text) = item.as_str() else {
+            return Err(AppError::config(format!("{key} is invalid")));
+        };
+        if !TARGET_ID_RE.is_match(text) {
+            return Err(AppError::config(format!("{key} is invalid")));
+        }
+        result.push(text.to_string());
+    }
+    Ok(result)
+}
+
+fn validate_skill_name(value: &str) -> AppResult<String> {
+    if !SKILL_NAME_RE.is_match(value) {
+        return Err(AppError::config("skill name is invalid"));
+    }
+    Ok(value.to_string())
+}
+
+#[tauri::command]
+pub async fn targets_detect(state: State<'_, AppState>) -> AppResult<Vec<TargetStatus>> {
+    logged(&state, "targets:detect", async {
+        detect_targets(&state.home, None).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn targets_discover(
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<crate::types::DiscoveryResult> {
+    logged(&state, "targets:discover", async {
+        let body = payload_value(&payload);
+        let include_home = optional_bool(body, "includeHome").unwrap_or(false);
+        let folder = body
+            .get("folder")
+            .and_then(|value| value.as_str())
+            .map(|value| validate_path(value, "folder"))
+            .transpose()?;
+        let mut roots: Vec<String> = Vec::new();
+        if include_home {
+            roots.push(state.home.clone());
+        }
+        if let Some(folder) = folder {
+            let resolved = std::path::absolute(&folder)
+                .unwrap_or_else(|_| std::path::PathBuf::from(&folder))
+                .to_string_lossy()
+                .to_string();
+            let info = fs::metadata(&resolved)
+                .await
+                .map_err(|_| AppError::config("search folder is not a directory"))?;
+            if !info.is_dir() {
+                return Err(AppError::config("search folder is not a directory"));
+            }
+            roots.push(resolved);
+        }
+        if roots.is_empty() {
+            return Err(AppError::config("select at least one search root"));
+        }
+        let mut unique = Vec::new();
+        for root in roots {
+            if !unique.contains(&root) {
+                unique.push(root);
+            }
+        }
+        let config = load_config(&state.home).await?;
+        let result = discover_skill_dirs(DiscoverOptions {
+            home: state.home.clone(),
+            roots: unique.clone(),
+            config,
+            max_depth: None,
+            max_dirs: None,
+            timeout_ms: None,
+        })
+        .await?;
+        state.logger.log(
+            "info",
+            "targets.discover",
+            json!({
+                "roots": unique.len(),
+                "candidates": result.candidates.len(),
+                "truncated": result.truncated,
+            }),
+            None,
+        );
+        Ok(result)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skills_list(state: State<'_, AppState>) -> AppResult<Vec<InstalledSkill>> {
+    logged(&state, "skills:list", async {
+        list_installed(&state.home).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skills_list_packages(state: State<'_, AppState>) -> AppResult<InstalledOverview> {
+    logged(&state, "skills:listPackages", async {
+        let config = load_config(&state.home).await?;
+        let cache = read_registry_cache_for(&state.home, &config).await?;
+        let entries = cache.index.map(|index| index.entries).unwrap_or_default();
+        list_installed_packages(&state.home, &entries).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skills_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<crate::types::UpdatePackageResult> {
+    logged(&state, "skills:update", async {
+        let started = std::time::Instant::now();
+        let body = payload_value(&payload);
+        let package_id = require_str(body, "packageId")?;
+        if package_id.is_empty() || package_id.len() > 256 {
+            return Err(AppError::config("packageId is invalid"));
+        }
+        let job_id = body
+            .get("jobId")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        let confirm_risks = optional_bool(body, "confirmRisks").unwrap_or(false);
+        let confirm_content = optional_bool(body, "confirmContent").unwrap_or(false);
+        let cancel = if job_id.is_empty() {
+            None
+        } else {
+            let flag = Arc::new(AtomicBool::new(false));
+            if let Ok(mut cancels) = state.install_cancels.lock() {
+                cancels.insert(job_id.clone(), flag.clone());
+            }
+            Some(flag)
+        };
+        let progress = InstallProgress::new(
+            Some(app.clone()),
+            job_id.clone(),
+            cancel,
+            Some(state.logger.clone()),
+        );
+        let result = update_package(UpdatePackageOptions {
+            home: state.home.clone(),
+            package_id: package_id.clone(),
+            confirm_risks,
+            confirm_content,
+            archive_path: None,
+            progress: Some(progress),
+        })
+        .await;
+        if !job_id.is_empty() {
+            if let Ok(mut cancels) = state.install_cancels.lock() {
+                cancels.remove(&job_id);
+            }
+        }
+        let result = result?;
+        state.logger.log(
+            if result.ok { "info" } else { "warn" },
+            "skills.update",
+            json!({
+                "jobId": job_id,
+                "packageId": package_id,
+                "updated": result.updated,
+                "skipped": result.skipped,
+                "failed": result.failed,
+                "warnings": result.warnings.len(),
+                "cacheCleaned": result.cache_cleaned.len(),
+                "acquiredBy": result.acquired_by,
+                "durationMs": started.elapsed().as_millis(),
+            }),
+            None,
+        );
+        Ok(result)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skills_inspect(state: State<'_, AppState>, payload: Value) -> AppResult<Value> {
+    logged(&state, "skills:inspect", async {
+        let body = payload_value(&payload);
+        let source_path = match body {
+            Value::String(path) => validate_path(path, "sourcePath")?,
+            _ => validate_path(&require_str(body, "sourcePath")?, "sourcePath")?,
+        };
+        let source = inspect_skill(&source_path).await?;
+        state.logger.log(
+            "info",
+            "skills.inspect",
+            json!({ "name": source.name, "hash": source.hash.get(..12).unwrap_or(&source.hash) }),
+            None,
+        );
+        serde_json::to_value(source).map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skills_add(state: State<'_, AppState>, payload: Value) -> AppResult<Value> {
+    logged(&state, "skills:add", async {
+        let body = payload_value(&payload);
+        let source_path = validate_path(&require_str(body, "sourcePath")?, "sourcePath")?;
+        let target_ids = parse_target_ids(body, "targetIds", true)?;
+        let force = optional_bool(body, "force").unwrap_or(false);
+        let dry_run = optional_bool(body, "dryRun").unwrap_or(false);
+        let confirm_content = optional_bool(body, "confirmContent");
+        let config = load_config(&state.home).await?;
+        let content = check_content(&source_path, &ScanOptions::default()).await?;
+        if content_would_block(Some(&content), &config.content.fail_on) {
+            return Err(AppError::environment(
+                "content check blocked the installation",
+            ));
+        }
+        if requires_content_confirmation(Some(&content)) && confirm_content != Some(true) {
+            return Err(AppError::conflict("content confirmation required"));
+        }
+        let results = add_skill(InstallOptions {
+            home: state.home.clone(),
+            source_path: source_path.clone(),
+            source: None,
+            target_ids: target_ids.clone(),
+            force,
+            dry_run,
+            link: false,
+            content: Some(content),
+        })
+        .await?;
+        let ok_count = results.iter().filter(|item| item.ok).count();
+        let failed: Vec<Value> = results
+            .iter()
+            .filter(|item| !item.ok)
+            .map(|item| json!({ "targetId": item.target_id, "message": item.message }))
+            .collect();
+        state.logger.log(
+            "info",
+            "skills.add",
+            json!({
+                "source": source_path,
+                "targets": target_ids,
+                "ok": ok_count,
+                "failed": failed,
+            }),
+            None,
+        );
+        serde_json::to_value(results).map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skills_remove(
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<crate::types::RemoveSkillResult> {
+    logged(&state, "skills:remove", async {
+        let body = payload_value(&payload);
+        let name = validate_skill_name(&require_str(body, "name")?)?;
+        let target_ids = parse_target_ids(body, "targetIds", true)?;
+        let yes = optional_bool(body, "yes").unwrap_or(false);
+        let result = remove_skill(RemoveSkillOptions {
+            home: state.home.clone(),
+            name: name.clone(),
+            target_ids: target_ids.clone(),
+            yes,
+        })
+        .await?;
+        let failed: Vec<Value> = result
+            .targets
+            .iter()
+            .filter(|item| !item.ok)
+            .map(|item| {
+                json!({
+                    "targetId": item.target_id,
+                    "path": item.path,
+                    "message": item.message,
+                })
+            })
+            .collect();
+        state.logger.log(
+            if result.ok { "info" } else { "warn" },
+            "skills.remove",
+            json!({
+                "name": name,
+                "targets": target_ids,
+                "ok": result.ok,
+                "lockRemoved": result.lock_removed,
+                "removed": result.targets.iter().filter(|item| item.ok).count(),
+                "failed": failed,
+                "warnings": result.warnings,
+                "cacheCleaned": result.cache_cleaned,
+            }),
+            None,
+        );
+        Ok(result)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skills_sync(state: State<'_, AppState>, payload: Value) -> AppResult<Value> {
+    logged(&state, "skills:sync", async {
+        let body = payload_value(&payload);
+        let target_ids = if body.get("targetIds").is_some() {
+            Some(parse_target_ids(body, "targetIds", true)?)
+        } else {
+            None
+        };
+        let skills = match body.get("skills").and_then(|value| value.as_array()) {
+            Some(items) => {
+                let mut parsed = Vec::new();
+                for item in items {
+                    let name = validate_skill_name(&require_str(item, "name")?)?;
+                    let targets = parse_target_ids(item, "targetIds", true)?;
+                    parsed.push(SyncSkillRequest {
+                        name,
+                        target_ids: targets,
+                    });
+                }
+                Some(parsed)
+            }
+            None => None,
+        };
+        if target_ids
+            .as_ref()
+            .map(|items| items.is_empty())
+            .unwrap_or(true)
+            && skills
+                .as_ref()
+                .map(|items| items.is_empty())
+                .unwrap_or(true)
+        {
+            return Err(AppError::config("targetIds or skills is required"));
+        }
+        let check = optional_bool(body, "check").unwrap_or(false);
+        let results = sync_skills(SyncOptions {
+            home: state.home.clone(),
+            target_ids: target_ids.clone(),
+            skills: skills.clone(),
+            check,
+        })
+        .await?;
+        let ok_count = results.iter().filter(|item| item.ok).count();
+        let failed: Vec<Value> = results
+            .iter()
+            .filter(|item| !item.ok)
+            .map(|item| {
+                json!({
+                    "name": item.name,
+                    "targetId": item.target_id,
+                    "message": item.message,
+                })
+            })
+            .collect();
+        state.logger.log(
+            "info",
+            "skills.sync",
+            json!({
+                "skills": skills.as_ref().map(|items| items.len()).unwrap_or(0),
+                "targets": target_ids.as_ref().map(|items| items.len()).unwrap_or(0),
+                "check": check,
+                "ok": ok_count,
+                "failed": failed,
+            }),
+            None,
+        );
+        serde_json::to_value(results).map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skills_audit(state: State<'_, AppState>, payload: Value) -> AppResult<Value> {
+    logged(&state, "skills:audit", async {
+        let body = payload_value(&payload);
+        let source_path = match body {
+            Value::String(path) => validate_path(path, "sourcePath")?,
+            _ => validate_path(&require_str(body, "sourcePath")?, "sourcePath")?,
+        };
+        let content = check_content(&source_path, &ScanOptions::default()).await?;
+        state.logger.log(
+            "info",
+            "skills.audit",
+            json!({
+                "level": content.level,
+                "review": content.summary.review,
+                "notice": content.summary.notice,
+                "info": content.summary.info,
+            }),
+            None,
+        );
+        serde_json::to_value(content).map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skills_audit_installed(
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<AuditInstalledResult> {
+    logged(&state, "skills:auditInstalled", async {
+        let body = payload_value(&payload);
+        let name = validate_skill_name(&require_str(body, "name")?)?;
+        let Some((source_dir, kind)) = resolve_skill_source(&state.home, &name).await? else {
+            state.logger.log(
+                "warn",
+                "content.installed",
+                json!({ "name": name, "error": "source unavailable" }),
+                None,
+            );
+            return Ok(AuditInstalledResult {
+                name,
+                source_path_used: String::new(),
+                kind: "source".to_string(),
+                content: None,
+                error: Some("source unavailable; refresh the store or reinstall".to_string()),
+            });
+        };
+        match check_content(&source_dir, &ScanOptions::default()).await {
+            Ok(content) => {
+                let persist = async {
+                    let home = state.home.clone();
+                    let lock_home = home.clone();
+                    let name = name.clone();
+                    let content = content.clone();
+                    with_process_lock(&home, None, || async move {
+                        let mut lock = read_lock(&lock_home).await?;
+                        if let Some(entry) = lock.skills.get_mut(&name) {
+                            entry.content = Some(content);
+                            write_lock(&lock_home, &lock).await?;
+                        }
+                        Ok(())
+                    })
+                    .await
+                };
+                if let Err(error) = persist.await {
+                    state.logger.log(
+                        "warn",
+                        "content.persist",
+                        json!({ "name": name }),
+                        Some(&error.message),
+                    );
+                }
+                state.logger.log(
+                    "info",
+                    "content.installed",
+                    json!({
+                        "name": name,
+                        "kind": kind,
+                        "level": content.level,
+                        "review": content.summary.review,
+                        "notice": content.summary.notice,
+                        "info": content.summary.info,
+                    }),
+                    None,
+                );
+                Ok(AuditInstalledResult {
+                    name,
+                    source_path_used: source_dir,
+                    kind,
+                    content: Some(content),
+                    error: None,
+                })
+            }
+            Err(error) => {
+                state.logger.log(
+                    "warn",
+                    "content.installed",
+                    json!({ "name": name, "kind": kind }),
+                    Some(&error.message),
+                );
+                Ok(AuditInstalledResult {
+                    name,
+                    source_path_used: source_dir,
+                    kind,
+                    content: None,
+                    error: Some(error.message),
+                })
+            }
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skills_open_source(state: State<'_, AppState>, payload: Value) -> AppResult<()> {
+    logged(&state, "skills:openSource", async {
+        let body = payload_value(&payload);
+        let name = validate_skill_name(&require_str(body, "name")?)?;
+        let dir = open_skill_source(&state.home, &name).await?;
+        open_path_os(&dir)?;
+        state
+            .logger
+            .log("info", "skills.openSource", json!({ "name": name }), None);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skills_reveal_file(state: State<'_, AppState>, payload: Value) -> AppResult<()> {
+    logged(&state, "skills:revealFile", async {
+        let body = payload_value(&payload);
+        let name = validate_skill_name(&require_str(body, "name")?)?;
+        let file = require_str(body, "file")?;
+        if file.is_empty() || file.len() > 4096 {
+            return Err(AppError::config("file is invalid"));
+        }
+        let target = resolve_reveal_target(&state.home, &name, &file).await?;
+        reveal_in_folder_os(&target)?;
+        state.logger.log(
+            "info",
+            "skills.revealFile",
+            json!({ "name": name, "file": file }),
+            None,
+        );
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skills_verify(state: State<'_, AppState>, payload: Value) -> AppResult<Value> {
+    logged(&state, "skills:verify", async {
+        let body = payload_value(&payload);
+        let target_id = require_str(body, "targetId")?;
+        let skill_name = require_str(body, "skillName")?;
+        if target_id.is_empty() || target_id.len() > 64 {
+            return Err(AppError::config("targetId is invalid"));
+        }
+        if skill_name.is_empty() || skill_name.len() > 128 {
+            return Err(AppError::config("skillName is invalid"));
+        }
+        let result = verify_host_skill(&target_id, &skill_name).await;
+        state.logger.log(
+            "info",
+            "skills.verify",
+            json!({
+                "targetId": target_id,
+                "skillName": skill_name,
+                "status": result.status,
+                "visibleCount": result.visible_count,
+            }),
+            None,
+        );
+        serde_json::to_value(result).map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn system_copy_text(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<()> {
+    logged(&state, "system:copyText", async {
+        let body = payload_value(&payload);
+        let text = require_str(body, "text")?;
+        if text.len() > 1_048_576 {
+            return Err(AppError::config("text is too large"));
+        }
+        #[cfg(windows)]
+        {
+            let _ = &app;
+            tokio::task::spawn_blocking(move || write_clipboard_text(&text))
+                .await
+                .map_err(|error| AppError::environment(error.to_string()))??;
+        }
+        #[cfg(not(windows))]
+        {
+            use tauri_plugin_clipboard_manager::ClipboardExt;
+            app.clipboard()
+                .write_text(text)
+                .map_err(|error| AppError::environment(error.to_string()))?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn system_app_info(state: State<'_, AppState>) -> AppResult<AppInfo> {
+    logged(&state, "system:appInfo", async {
+        Ok(AppInfo {
+            version: state.version.clone(),
+            runtime: "Tauri v2".to_string(),
+            webview: "WebView2".to_string(),
+            license: "MIT".to_string(),
+            data_dir: Path::new(&state.home)
+                .join(".skillpack")
+                .to_string_lossy()
+                .to_string(),
+            config_path: config_path(&state.home),
+            lock_path: export_lock_path(&state.home),
+            log_path: state.logger.file.clone(),
+            log_dir: state.logger.dir.clone(),
+            home: state.home.clone(),
+            real_home: state.real_home.clone(),
+            home_override: state.home_override,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn system_open_log_folder(state: State<'_, AppState>) -> AppResult<()> {
+    logged(&state, "system:openLogFolder", async {
+        fs::create_dir_all(&state.logger.dir).await?;
+        state
+            .logger
+            .log("info", "system.openLogFolder", json!({}), None);
+        open_path_os(&state.logger.dir)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn system_log_renderer(state: State<'_, AppState>, payload: Value) -> AppResult<()> {
+    logged(&state, "system:logRenderer", async {
+        let body = payload_value(&payload);
+        let level = require_str(body, "level")?;
+        if !["info", "warn", "error"].contains(&level.as_str()) {
+            return Err(AppError::config("level is invalid"));
+        }
+        let event = require_str(body, "event")?;
+        if !LOG_EVENT_RE.is_match(&event) {
+            return Err(AppError::config("event is invalid"));
+        }
+        let data = body.get("data").cloned().unwrap_or_else(|| json!({}));
+        state
+            .logger
+            .log(&level, &format!("renderer.{event}"), data, None);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn system_open_data_folder(state: State<'_, AppState>) -> AppResult<()> {
+    logged(&state, "system:openDataFolder", async {
+        let dir = Path::new(&state.home).join(".skillpack");
+        fs::create_dir_all(&dir).await?;
+        state
+            .logger
+            .log("info", "system.openDataFolder", json!({}), None);
+        open_path_os(&dir.to_string_lossy())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn system_doctor(state: State<'_, AppState>) -> AppResult<Value> {
+    logged(&state, "system:doctor", async {
+        serde_json::to_value(run_doctor(&state.home).await).map_err(|error| error.into())
+    })
+    .await
+}
+
+fn is_allowed_external_url(raw: &str) -> bool {
+    let Ok(url) = url::Url::parse(raw) else {
+        return false;
+    };
+    if url.scheme() != "https" {
+        return false;
+    }
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    if host == "github.com" {
+        return url.path().len() > 1;
+    }
+    matches!(host, "skills.sh" | "skillsmp.com" | "claude-plugins.dev")
+}
+
+#[tauri::command]
+pub async fn system_open_external(state: State<'_, AppState>, payload: Value) -> AppResult<()> {
+    logged(&state, "system:openExternal", async {
+        let body = payload_value(&payload);
+        let url = body
+            .as_str()
+            .map(|value| value.to_string())
+            .or_else(|| {
+                body.get("url")
+                    .and_then(|value| value.as_str())
+                    .map(|value| value.to_string())
+            })
+            .ok_or_else(|| AppError::config("external URL is not allowed"))?;
+        if !is_allowed_external_url(&url) {
+            return Err(AppError::config("external URL is not allowed"));
+        }
+        let host = url::Url::parse(&url)
+            .ok()
+            .and_then(|parsed| parsed.host_str().map(|value| value.to_string()))
+            .unwrap_or_default();
+        state
+            .logger
+            .log("info", "system.openExternal", json!({ "host": host }), None);
+        open_external_os(&url)
+    })
+    .await
+}
+
+fn file_path_value(path: tauri_plugin_dialog::FilePath) -> Option<String> {
+    match path {
+        tauri_plugin_dialog::FilePath::Path(path) => Some(path.to_string_lossy().to_string()),
+        tauri_plugin_dialog::FilePath::Url(url) => Some(url.to_string()),
+    }
+}
+
+#[tauri::command]
+pub async fn dialog_pick_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<Option<String>> {
+    logged(&state, "dialog:pickFolder", async {
+        use tauri_plugin_dialog::DialogExt;
+        let config = load_config(&state.home).await?;
+        let labels = native_labels(&config.language);
+        let picked = app
+            .dialog()
+            .file()
+            .set_title(labels.pick_folder_title)
+            .blocking_pick_folder();
+        let picked = picked.and_then(file_path_value);
+        state.logger.log(
+            "info",
+            "dialog.pickFolder",
+            json!({ "picked": picked.is_some() }),
+            None,
+        );
+        Ok(picked)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn shell_open_path(state: State<'_, AppState>, payload: Value) -> AppResult<()> {
+    logged(&state, "shell:openPath", async {
+        let body = payload_value(&payload);
+        let path = match body {
+            Value::String(path) => path.clone(),
+            _ => require_str(body, "path")?,
+        };
+        let path = validate_path(&path, "path")?;
+        let config = load_config(&state.home).await?;
+        let statuses = detect_targets(&state.home, Some(&config)).await?;
+        if !is_known_skills_dir(&path, &statuses) {
+            return Err(AppError::config("path is not a known skills directory"));
+        }
+        open_path_os(&path)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn favorites_get(state: State<'_, AppState>) -> AppResult<Vec<FavoriteSkill>> {
+    logged(&state, "favorites:get", async {
+        load_favorites(&state.home).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn favorites_set(
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<Vec<FavoriteSkill>> {
+    logged(&state, "favorites:set", async {
+        let body = payload_value(&payload);
+        let raw = body
+            .get("items")
+            .cloned()
+            .unwrap_or(Value::Array(Vec::new()));
+        let items: Vec<FavoriteSkill> = serde_json::from_value(raw)
+            .map_err(|error| AppError::config(format!("favorites are invalid: {error}")))?;
+        let saved = save_favorites(&state.home, items).await?;
+        state.logger.log(
+            "info",
+            "favorites.set",
+            json!({ "count": saved.len() }),
+            None,
+        );
+        Ok(saved)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn config_get(state: State<'_, AppState>) -> AppResult<SkillpackConfig> {
+    logged(&state, "config:get", async {
+        load_config(&state.home).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn config_set(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<SkillpackConfig> {
+    logged(&state, "config:set", async {
+        let body = payload_value(&payload);
+        let config = save_config(&state.home, body.clone()).await?;
+        let _ = crate::menu::install_menu(&app, &config.language);
+        if let Err(error) =
+            crate::window_behavior::sync_tray(&app, &config.close_behavior, &config.language)
+        {
+            state.logger.log(
+                "error",
+                "tray.sync",
+                json!({}),
+                Some(&error.message),
+            );
+        }
+        state.logger.log(
+            "info",
+            "config.set",
+            json!({
+                "language": config.language,
+                "theme": config.theme,
+                "closeBehavior": config.close_behavior,
+                "updateCheck": config.registry.update_check,
+                "failOn": config.content.fail_on,
+                "targets": config.targets.keys().cloned().collect::<Vec<_>>(),
+                "registryConfigured": config.registry.url.is_some(),
+            }),
+            None,
+        );
+        Ok(config)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn config_reset(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<SkillpackConfig> {
+    logged(&state, "config:reset", async {
+        let config = reset_config(&state.home).await?;
+        let _ = crate::menu::install_menu(&app, &config.language);
+        let _ = crate::window_behavior::sync_tray(
+            &app,
+            &config.close_behavior,
+            &config.language,
+        );
+        state.logger.log("info", "config.reset", json!({}), None);
+        Ok(config)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn config_export(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<Option<String>> {
+    logged(&state, "config:export", async {
+        use tauri_plugin_dialog::DialogExt;
+        let config = load_config(&state.home).await?;
+        let labels = native_labels(&config.language);
+        let picked = app
+            .dialog()
+            .file()
+            .set_title(labels.export_title)
+            .set_file_name(labels.export_default_name)
+            .add_filter(labels.export_filter, &["json"])
+            .blocking_save_file();
+        let Some(path) = picked.and_then(file_path_value) else {
+            state
+                .logger
+                .log("info", "config.export", json!({ "cancelled": true }), None);
+            return Ok(None);
+        };
+        fs::write(
+            &path,
+            format!(
+                "{}\n",
+                serde_json::to_string_pretty(&config).map_err(AppError::from)?
+            ),
+        )
+        .await?;
+        state
+            .logger
+            .log("info", "config.export", json!({ "cancelled": false }), None);
+        Ok(Some(path))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn config_import(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<Option<SkillpackConfig>> {
+    logged(&state, "config:import", async {
+        use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+        let current = load_config(&state.home)
+            .await
+            .unwrap_or_else(|_| SkillpackConfig::default());
+        let labels = native_labels(&current.language);
+        let picked = app
+            .dialog()
+            .file()
+            .set_title(labels.import_title)
+            .add_filter(labels.export_filter, &["json"])
+            .blocking_pick_file();
+        let Some(path) = picked.and_then(file_path_value) else {
+            state
+                .logger
+                .log("info", "config.import", json!({ "cancelled": true }), None);
+            return Ok(None);
+        };
+        let raw = fs::read_to_string(&path).await?;
+        let value: Value = serde_json::from_str(&raw)?;
+        let next = parse_config(value)?;
+        let diff = diff_target_paths(&current, &next);
+        let mut details: Vec<String> = Vec::new();
+        for value in &diff.added {
+            details.push(labels.import_added.replace("{value}", value));
+        }
+        for value in &diff.changed {
+            details.push(labels.import_changed.replace("{value}", value));
+        }
+        for value in &diff.removed {
+            details.push(labels.import_removed.replace("{value}", value));
+        }
+        let detail = if details.is_empty() {
+            labels.import_no_target_changes.to_string()
+        } else {
+            details.join("\n")
+        };
+        let confirmed = app
+            .dialog()
+            .message(detail)
+            .title(labels.import_confirm_title)
+            .kind(MessageDialogKind::Warning)
+            .buttons(MessageDialogButtons::OkCancelCustom(
+                labels.import_confirm_button.to_string(),
+                labels.cancel.to_string(),
+            ))
+            .blocking_show();
+        if !confirmed {
+            state
+                .logger
+                .log("info", "config.import", json!({ "cancelled": true }), None);
+            return Ok(None);
+        }
+        let next = write_config(&state.home, next).await?;
+        let _ = crate::menu::install_menu(&app, &next.language);
+        let _ = crate::window_behavior::sync_tray(
+            &app,
+            &next.close_behavior,
+            &next.language,
+        );
+        state.logger.log(
+            "info",
+            "config.import",
+            json!({
+                "added": diff.added.len(),
+                "changed": diff.changed.len(),
+                "removed": diff.removed.len(),
+            }),
+            None,
+        );
+        Ok(Some(next))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn registry_status(state: State<'_, AppState>) -> AppResult<Value> {
+    logged(&state, "registry:status", async {
+        let config = load_config(&state.home).await?;
+        serde_json::to_value(get_registry_status(&state.home, &config).await?)
+            .map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn registry_index(state: State<'_, AppState>) -> AppResult<Option<Value>> {
+    logged(&state, "registry:index", async {
+        let config = load_config(&state.home).await?;
+        let cache = read_registry_cache_for(&state.home, &config).await?;
+        match cache.index {
+            Some(index) => serde_json::to_value(slim_registry_index(&index))
+                .map(Some)
+                .map_err(|error| error.into()),
+            None => Ok(None),
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn registry_translations(state: State<'_, AppState>) -> AppResult<RegistryTranslations> {
+    logged(&state, "registry:translations", async {
+        let config = load_config(&state.home).await?;
+        Ok(load_registry_translations_for(&state.home, &config).await)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn registry_refresh(state: State<'_, AppState>) -> AppResult<Value> {
+    logged(&state, "registry:refresh", async {
+        let config = load_config(&state.home).await?;
+        let index = refresh_registry(&state.home, &config).await?;
+        state.logger.log(
+            "info",
+            "registry.refresh",
+            json!({ "entries": index.entries.len() }),
+            None,
+        );
+        serde_json::to_value(slim_registry_index(&index)).map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn registry_check_update(state: State<'_, AppState>) -> AppResult<Value> {
+    logged(&state, "registry:checkUpdate", async {
+        let config = load_config(&state.home).await?;
+        let result = check_index_update(&state.home, &config).await;
+        state.logger.log(
+            "info",
+            "registry.checkUpdate",
+            json!({
+                "available": result.available,
+                "remoteEntries": result.remote.as_ref().map(|remote| remote.entry_count),
+                "error": result.error,
+            }),
+            None,
+        );
+        serde_json::to_value(result).map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn registry_meta(state: State<'_, AppState>) -> AppResult<Option<Value>> {
+    logged(&state, "registry:meta", async {
+        let config = load_config(&state.home).await?;
+        match read_index_meta_for(&state.home, &config).await {
+            Some(meta) => serde_json::to_value(meta)
+                .map(Some)
+                .map_err(|error| error.into()),
+            None => Ok(None),
+        }
+    })
+    .await
+}
+
+async fn registry_entry_for(
+    home: &str,
+    package_id: &str,
+) -> AppResult<crate::types::RegistryEntry> {
+    let config = load_config(home).await?;
+    let cache = read_registry_cache_for(home, &config).await?;
+    cache
+        .index
+        .and_then(|index| index.entries.into_iter().find(|item| item.id == package_id))
+        .ok_or_else(|| AppError::environment("registry entry not found"))
+}
+
+#[tauri::command]
+pub async fn registry_install(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<Value> {
+    logged(&state, "registry:install", async {
+        let started = std::time::Instant::now();
+        let body = payload_value(&payload);
+        let id = require_str(body, "id")?;
+        let job_id = body
+            .get("jobId")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if id.is_empty() || id.len() > 256 {
+            return Err(AppError::config("id is invalid"));
+        }
+        let target_ids = parse_target_ids(body, "targetIds", true)?;
+        let skill_ids = body
+            .get("skillIds")
+            .and_then(|value| value.as_array())
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|item| item.as_str().map(|value| value.to_string()))
+                    .collect::<Vec<_>>()
+            });
+        if let Some(ids) = &skill_ids {
+            if ids.len() > 2000 {
+                return Err(AppError::config("skillIds is invalid"));
+            }
+        }
+        let config = load_config(&state.home).await?;
+        let cache = read_registry_cache_for(&state.home, &config).await?;
+        let Some(index) = cache.index else {
+            return Err(AppError::environment(
+                "registry is not loaded; refresh first",
+            ));
+        };
+        let Some(entry) = index.entries.iter().find(|item| item.id == id).cloned() else {
+            return Err(AppError::environment("registry entry not found"));
+        };
+        let config = load_config(&state.home).await?;
+        if content_would_block(entry.content.as_ref(), &config.content.fail_on) {
+            return Err(AppError::environment(
+                "content check blocked the installation",
+            ));
+        }
+        let cancel = if job_id.is_empty() {
+            None
+        } else {
+            let flag = Arc::new(AtomicBool::new(false));
+            if let Ok(mut cancels) = state.install_cancels.lock() {
+                cancels.insert(job_id.clone(), flag.clone());
+            }
+            Some(flag)
+        };
+        let progress = InstallProgress::new(
+            Some(app.clone()),
+            job_id.clone(),
+            cancel,
+            Some(state.logger.clone()),
+        );
+        state.logger.log(
+            "info",
+            "install.start",
+            json!({
+                "jobId": job_id,
+                "id": id,
+                "targets": target_ids,
+                "requestedSkills": skill_ids.clone(),
+            }),
+            None,
+        );
+        let result = install_from_registry(
+            &entry,
+            RegistryInstallOptions {
+                home: state.home.clone(),
+                target_ids: target_ids.clone(),
+                skill_ids,
+                confirm_risks: optional_bool(body, "confirmRisks").unwrap_or(false),
+                confirm_content: optional_bool(body, "confirmContent").unwrap_or(false),
+                force: optional_bool(body, "force").unwrap_or(false),
+                archive_path: None,
+                progress: Some(progress),
+            },
+        )
+        .await;
+        if !job_id.is_empty() {
+            if let Ok(mut cancels) = state.install_cancels.lock() {
+                cancels.remove(&job_id);
+            }
+        }
+        let result = result?;
+        let ok_count = result.results.iter().filter(|item| item.ok).count();
+        let failed: Vec<Value> = result
+            .results
+            .iter()
+            .filter(|item| !item.ok)
+            .map(|item| {
+                json!({
+                    "skill": item.skill_name,
+                    "targetId": item.target_id,
+                    "message": item.message,
+                })
+            })
+            .collect();
+        state.logger.log(
+            "info",
+            "registry.install",
+            json!({
+                "jobId": job_id,
+                "id": id,
+                "targets": target_ids,
+                "acquiredBy": result.acquired_by,
+                "attempts": result.attempts,
+                "skills": result.skills.len(),
+                "ok": ok_count,
+                "failed": failed,
+                "durationMs": started.elapsed().as_millis(),
+            }),
+            None,
+        );
+        serde_json::to_value(result).map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn registry_cancel_install(state: State<'_, AppState>, payload: Value) -> AppResult<()> {
+    let body = payload_value(&payload);
+    let job_id = require_str(body, "jobId")?;
+    if let Ok(cancels) = state.install_cancels.lock() {
+        if let Some(flag) = cancels.get(&job_id) {
+            flag.store(true, Ordering::SeqCst);
+        }
+    }
+    state
+        .logger
+        .log("info", "install.cancel", json!({ "jobId": job_id }), None);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn registry_skill_content(
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<Value> {
+    logged(&state, "registry:skillContent", async {
+        let body = payload_value(&payload);
+        let package_id = require_str(body, "packageId")?;
+        let skill_id = require_str(body, "skillId")?;
+        let config = load_config(&state.home).await?;
+        let cache = read_registry_cache_for(&state.home, &config).await?;
+        let result = read_skill_content(cache.index.as_ref(), &package_id, &skill_id).await;
+        serde_json::to_value(result).map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn registry_component_preview(
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<Value> {
+    logged(&state, "registry:componentPreview", async {
+        let body = payload_value(&payload);
+        let package_id = require_str(body, "packageId")?;
+        let entry = registry_entry_for(&state.home, &package_id).await?;
+        serde_json::to_value(preview_package_components(&entry).await).map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn registry_component_status(
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<Value> {
+    logged(&state, "registry:componentStatus", async {
+        let body = payload_value(&payload);
+        let package_id = require_str(body, "packageId")?;
+        serde_json::to_value(component_status(&state.home, &package_id).await?)
+            .map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn registry_install_components(
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<Value> {
+    logged(&state, "registry:installComponents", async {
+        let body = payload_value(&payload);
+        let package_id = require_str(body, "packageId")?;
+        let target_ids = parse_target_ids(body, "targetIds", true)?;
+        let hooks = require_bool(body, "hooks")?;
+        let entry = registry_entry_for(&state.home, &package_id).await?;
+        let result = install_package_components(InstallComponentsOptions {
+            home: state.home.clone(),
+            entry,
+            target_ids: target_ids.clone(),
+            include_hooks: hooks,
+        })
+        .await?;
+        state.logger.log(
+            "info",
+            "registry.installComponents",
+            json!({
+                "packageId": package_id,
+                "targets": target_ids,
+                "hooks": hooks,
+                "files": result.files.len(),
+                "warnings": result.warnings,
+            }),
+            None,
+        );
+        serde_json::to_value(result).map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn registry_remove_components(
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<Value> {
+    logged(&state, "registry:removeComponents", async {
+        let body = payload_value(&payload);
+        let package_id = require_str(body, "packageId")?;
+        let result = remove_package_components(&state.home, &package_id).await?;
+        state.logger.log(
+            "info",
+            "registry.removeComponents",
+            json!({
+                "packageId": package_id,
+                "removed": result.removed,
+                "hooksRemoved": result.hooks_removed,
+                "runtimeRemoved": result.runtime_removed,
+                "warnings": result.warnings,
+            }),
+            None,
+        );
+        serde_json::to_value(result).map_err(|error| error.into())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn registry_clear_cache(state: State<'_, AppState>) -> AppResult<()> {
+    logged(&state, "registry:clearCache", async {
+        let home = state.home.clone();
+        let lock_home = home.clone();
+        with_process_lock(&home, None, || async move {
+            clear_registry_index_cache();
+            let _ =
+                fs::remove_dir_all(Path::new(&lock_home).join(".skillpack").join("registry")).await;
+            let _ = fs::remove_dir_all(
+                Path::new(&lock_home)
+                    .join(".skillpack")
+                    .join("cache")
+                    .join("sources"),
+            )
+            .await;
+            Ok(())
+        })
+        .await?;
+        state
+            .logger
+            .log("info", "registry.clearCache", json!({}), None);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn system_check_consistency(state: State<'_, AppState>) -> AppResult<ConsistencyReport> {
+    logged(&state, "system:checkConsistency", async {
+        let report = check_consistency(&state.home).await?;
+        state.logger.log(
+            if report.ok { "info" } else { "warn" },
+            "system.consistency",
+            json!({ "ok": report.ok, "issues": report.issues.len() }),
+            None,
+        );
+        Ok(report)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn system_cleanup_cache(state: State<'_, AppState>) -> AppResult<Value> {
+    logged(&state, "system:cleanupCache", async {
+        let (removed, warnings) = prune_unreferenced_source_cache(&state.home).await?;
+        state.logger.log(
+            "info",
+            "system.cleanupCache",
+            json!({ "removed": removed, "warnings": warnings }),
+            None,
+        );
+        Ok(json!({ "removed": removed, "warnings": warnings }))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn system_diagnostics(state: State<'_, AppState>) -> AppResult<String> {
+    logged(&state, "system:diagnostics", async {
+        let raw = fs::read_to_string(&state.logger.file)
+            .await
+            .unwrap_or_default();
+        let lines: Vec<&str> = raw.lines().collect();
+        let start = lines.len().saturating_sub(40);
+        let mut output = String::new();
+        output.push_str("skillpack diagnostics\n");
+        output.push_str(&format!("version: {}\n", state.version));
+        output.push_str("runtime: Tauri v2 / WebView2\n");
+        output.push_str(&format!("home: {}\n", state.home));
+        output.push_str(&format!("realHome: {}\n", state.real_home));
+        output.push_str(&format!("homeOverride: {}\n", state.home_override));
+        output.push_str(&format!(
+            "dataDir: {}\n",
+            Path::new(&state.home).join(".skillpack").display()
+        ));
+        output.push_str(&format!("configPath: {}\n", config_path(&state.home)));
+        output.push_str(&format!("lockPath: {}\n", export_lock_path(&state.home)));
+        output.push_str(&format!("logPath: {}\n", state.logger.file));
+        output.push_str("recentLogs:\n");
+        for line in &lines[start..] {
+            output.push_str(line);
+            output.push('\n');
+        }
+        state
+            .logger
+            .log("info", "system.diagnostics", json!({}), None);
+        Ok(output)
+    })
+    .await
+}
+
+fn write_clipboard_text(text: &str) -> AppResult<()> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::DataExchange::{
+            CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+        };
+        const CF_UNICODETEXT: u32 = 13;
+        use windows_sys::Win32::Foundation::GlobalFree;
+        use windows_sys::Win32::System::Memory::{
+            GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE,
+        };
+        let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+        let size = wide.len() * std::mem::size_of::<u16>();
+        for _ in 0..50 {
+            unsafe {
+                if OpenClipboard(std::ptr::null_mut()) == 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(30));
+                    continue;
+                }
+                if EmptyClipboard() == 0 {
+                    CloseClipboard();
+                    return Err(AppError::environment("clipboard could not be cleared"));
+                }
+                let handle = GlobalAlloc(GMEM_MOVEABLE, size);
+                let handle_ptr = handle as *mut core::ffi::c_void;
+                if handle_ptr.is_null() {
+                    CloseClipboard();
+                    return Err(AppError::environment("clipboard allocation failed"));
+                }
+                let pointer = GlobalLock(handle_ptr) as *mut u16;
+                if pointer.is_null() {
+                    GlobalFree(handle_ptr);
+                    CloseClipboard();
+                    return Err(AppError::environment("clipboard lock failed"));
+                }
+                std::ptr::copy_nonoverlapping(wide.as_ptr(), pointer, wide.len());
+                GlobalUnlock(handle_ptr);
+                if SetClipboardData(CF_UNICODETEXT, handle_ptr).is_null() {
+                    GlobalFree(handle_ptr);
+                    CloseClipboard();
+                    return Err(AppError::environment("clipboard write failed"));
+                }
+                CloseClipboard();
+                return Ok(());
+            }
+        }
+        Err(AppError::environment("clipboard is busy"))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = text;
+        Err(AppError::environment("clipboard is not available"))
+    }
+}
+
+fn open_path_os(path: &str) -> AppResult<()> {
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer")
+            .arg(path)
+            .spawn()
+            .map_err(|error| AppError::environment(error.to_string()))?;
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(path)
+            .spawn()
+            .map_err(|error| AppError::environment(error.to_string()))?;
+        Ok(())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(path)
+            .spawn()
+            .map_err(|error| AppError::environment(error.to_string()))?;
+        Ok(())
+    }
+}
+
+fn reveal_in_folder_os(path: &str) -> AppResult<()> {
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer")
+            .arg(format!("/select,{path}"))
+            .spawn()
+            .map_err(|error| AppError::environment(error.to_string()))?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let parent = Path::new(path)
+            .parent()
+            .map(|value| value.to_string_lossy().to_string())
+            .unwrap_or_else(|| path.to_string());
+        open_path_os(&parent)
+    }
+}
+
+fn open_external_os(url: &str) -> AppResult<()> {
+    #[cfg(windows)]
+    {
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", url])
+            .spawn()
+            .map_err(|error| AppError::environment(error.to_string()))?;
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(url)
+            .spawn()
+            .map_err(|error| AppError::environment(error.to_string()))?;
+        Ok(())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(url)
+            .spawn()
+            .map_err(|error| AppError::environment(error.to_string()))?;
+        Ok(())
+    }
+}

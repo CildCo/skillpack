@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-surface: light-dark(#f5f6f4, #111312);
+  --color-panel: light-dark(#ffffff, #191c1b);
+  --color-ink: light-dark(#1a1f1d, #f1f4f2);
+  --color-muted: light-dark(#606b67, #a6b0ac);
+  --color-accent: light-dark(#2f6f5e, #7bd3b6);
+  --color-accent-solid: light-dark(#2f6f5e, #7bd3b6);
+  --color-accent-soft: light-dark(#e6f2ee, #17342b);
+  --color-accent-soft-hover: light-dark(#d9ebe5, #1d4136);
+  --color-accent-soft-ink: light-dark(#1f5a4a, #9be8cf);
+  --color-on-accent: light-dark(#ffffff, #08120e);
+  --color-danger: light-dark(#b42318, #ff8a80);
+  --color-danger-soft: light-dark(#fdecea, #3a1d1a);
+  --color-danger-soft-ink: light-dark(#8f1c14, #ffb4ab);
+  --color-on-danger: light-dark(#ffffff, #1a0505);
+  --color-success: light-dark(#0f6b46, #6ee7b7);
+  --color-success-soft: light-dark(#e8f5ee, #143326);
+  --color-success-soft-ink: light-dark(#0c5a3c, #8ce6c1);
+  --color-warning: light-dark(#92400e, #fbbf24);
+  --color-warning-soft: light-dark(#fdf3e3, #3a2a14);
+  --color-warning-soft-ink: light-dark(#8a4b0f, #fcd38b);
+  --color-border: light-dark(rgb(20 40 35 / 0.1), rgb(255 255 255 / 0.12));
+  --color-border-strong: light-dark(
+    rgb(20 40 35 / 0.2),
+    rgb(255 255 255 / 0.22)
+  );
+  --color-overlay: light-dark(rgb(20 40 35 / 0.05), rgb(255 255 255 / 0.07));
+  --color-scrim: light-dark(rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.55));
+  --radius-card: 0.75rem;
+  --shadow-card:
+    0 1px 2px rgb(15 30 25 / 0.05), 0 8px 24px rgb(15 30 25 / 0.06);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
