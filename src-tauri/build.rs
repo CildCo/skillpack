@@ -41,10 +41,30 @@ fn git_value(args: &[&str]) -> Option<String> {
     }
 }
 
+fn track_git_metadata() {
+    let Ok(manifest_dir) = std::env::var("CARGO_MANIFEST_DIR") else {
+        return;
+    };
+    let git_dir = std::path::PathBuf::from(manifest_dir).join("..").join(".git");
+    for name in ["config", "HEAD", "packed-refs"] {
+        let path = git_dir.join(name);
+        if path.exists() {
+            println!("cargo:rerun-if-changed={}", path.display());
+        }
+    }
+    if let Some(branch) = git_value(&["symbolic-ref", "--short", "HEAD"]) {
+        let path = git_dir.join("refs").join("heads").join(branch.trim());
+        if path.exists() {
+            println!("cargo:rerun-if-changed={}", path.display());
+        }
+    }
+}
+
 fn main() {
     println!("cargo:rerun-if-env-changed=SKILLPACK_OFFICIAL_REPO");
     println!("cargo:rerun-if-env-changed=SKILLPACK_OFFICIAL_BRANCH");
     println!("cargo:rerun-if-env-changed=GITHUB_REPOSITORY");
+    track_git_metadata();
 
     let repo = std::env::var("SKILLPACK_OFFICIAL_REPO")
         .ok()
