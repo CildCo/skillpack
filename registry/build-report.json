@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-14T03:24:52.452Z",
-  "entryCount": 695,
+  "generatedAt": "2026-12-15T08:45:22.242Z",
+  "entryCount": 698,
   "skipped": [],
   "dropped": [
     {
@@ -172,6 +172,11 @@
       "id": "mrgoonie-claudekit-skills-package-plugins-problem-solving-tools",
       "name": "problem-solving-tools",
       "path": "plugins/problem-solving-tools"
+    },
+    {
+      "id": "egonex-ai-understand-anything-package-root",
+      "name": "understand-anything",
+      "path": ""
     }
   ],
   "failures": [
@@ -234,10 +239,6 @@
     {
       "repo": "bear2u/my-skills/skills/meta-prompt-generator",
       "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
-    },
-    {
-      "repo": "Egonex-AI/Understand-Anything",
-      "message": "terminated"
     },
     {
       "repo": "OthmanAdi/planning-with-files",
