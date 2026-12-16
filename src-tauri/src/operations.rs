@@ -9,61 +9,92 @@ use crate::types::{
     InstalledSkill, LockEntry, LockFile, RemoveSkillResult, RemoveTargetResult, SyncResult,
 };
 use crate::util::cmp_names;
+use futures_util::future::join_all;
 use std::collections::BTreeMap;
 use std::path::Path;
 use tokio::fs;
+
+async fn dir_matches_hash(dir: &str, expected_hash: &str) -> bool {
+    if fs::read_dir(dir).await.is_err() {
+        return false;
+    }
+    matches!(hash_skill_dir(dir).await, Ok(hash) if hash == expected_hash)
+}
 
 pub async fn list_installed(home: &str) -> AppResult<Vec<InstalledSkill>> {
     let config = load_config(home).await?;
     let lock = read_lock(home).await?;
     let targets = all_targets(&config);
-    let mut results = Vec::new();
-    for (name, entry) in &lock.skills {
-        let mut status = "ok".to_string();
-        let mut installed_targets = Vec::new();
-        for target_id in &entry.targets {
-            let Some(target) = targets.iter().find(|item| &item.id == target_id) else {
-                continue;
-            };
-            let dir_string = install_dir_for_entry(entry, target_id, Some(target), home, &config)
-                .unwrap_or_else(|| {
-                    let skills_dir = resolve_skills_dir(target, home, &config);
-                    let install_name = entry
-                        .installed_as
-                        .as_ref()
-                        .and_then(|map| map.get(target_id))
-                        .cloned()
-                        .unwrap_or_else(|| name.clone());
-                    Path::new(&skills_dir)
-                        .join(install_name)
-                        .to_string_lossy()
-                        .to_string()
-                });
-            let dir = Path::new(&dir_string);
-            match fs::read_dir(&dir).await {
-                Ok(_) => match hash_skill_dir(&dir_string).await {
-                    Ok(hash) => {
-                        if hash != entry.hash {
-                            status = "drift".to_string();
-                        }
-                    }
-                    Err(_) => status = "drift".to_string(),
-                },
-                Err(_) => status = "drift".to_string(),
-            }
-            installed_targets.push(target_id.clone());
+    let targets_ref = &targets;
+    let config_ref = &config;
+    let checks = lock
+        .skills
+        .iter()
+        .flat_map(|(name, entry)| {
+            entry
+                .targets
+                .iter()
+                .filter_map(move |target_id| {
+                    let target = targets_ref.iter().find(|item| &item.id == target_id)?;
+                    let dir_string = install_dir_for_entry(
+                        entry,
+                        target_id,
+                        Some(target),
+                        home,
+                        config_ref,
+                    )
+                    .unwrap_or_else(|| {
+                        let skills_dir = resolve_skills_dir(target, home, config_ref);
+                        let install_name = install_name_for(entry, target_id);
+                        Path::new(&skills_dir)
+                            .join(install_name)
+                            .to_string_lossy()
+                            .to_string()
+                    });
+                    Some((name.clone(), target_id.clone(), dir_string, entry.hash.clone()))
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>();
+    let results = join_all(
+        checks
+            .into_iter()
+            .map(|(name, target_id, dir, hash)| async move {
+                let ok = dir_matches_hash(&dir, &hash).await;
+                (name, target_id, ok)
+            }),
+    )
+    .await;
+    let mut status_by_name: BTreeMap<String, bool> = BTreeMap::new();
+    let mut targets_by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (name, target_id, ok) in results {
+        let status = status_by_name.entry(name.clone()).or_insert(true);
+        if !ok {
+            *status = false;
         }
+        targets_by_name.entry(name).or_default().push(target_id);
+    }
+    let mut output = Vec::new();
+    for (name, entry) in &lock.skills {
+        let Some(ok) = status_by_name.get(name) else {
+            continue;
+        };
+        let installed_targets = targets_by_name.get(name).cloned().unwrap_or_default();
         if installed_targets.is_empty() {
             continue;
         }
-        results.push(InstalledSkill {
+        output.push(InstalledSkill {
             name: name.clone(),
             source_path: entry.source_path.clone(),
             source: entry.source.clone(),
             hash: entry.hash.clone(),
             targets: installed_targets,
             installed_at: entry.installed_at.clone(),
-            status,
+            status: if *ok {
+                "ok".to_string()
+            } else {
+                "drift".to_string()
+            },
             content: entry.content.clone(),
             audit: entry.audit.clone(),
             description: None,
@@ -74,8 +105,8 @@ pub async fn list_installed(home: &str) -> AppResult<Vec<InstalledSkill>> {
             latest_hash: None,
         });
     }
-    results.sort_by(|a, b| cmp_names(&a.name, &b.name));
-    Ok(results)
+    output.sort_by(|a, b| cmp_names(&a.name, &b.name));
+    Ok(output)
 }
 
 #[derive(Clone, Debug)]

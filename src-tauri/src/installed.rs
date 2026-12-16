@@ -8,7 +8,7 @@ use crate::types::{
     InstalledPackageSource, InstalledSkill, LockSource, LockedPackage, RegistryEntry,
 };
 use crate::util::cmp_names;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Default)]
 struct PackageGroup {
@@ -267,17 +267,14 @@ pub async fn list_installed_packages(
 ) -> AppResult<InstalledOverview> {
     let skills = list_installed(home).await?;
     let lock = read_lock(home).await?;
-    let mut entry_by_id: BTreeMap<String, RegistryEntry> = BTreeMap::new();
-    let mut entry_by_skill_id: BTreeMap<String, RegistryEntry> = BTreeMap::new();
-    let mut entry_by_repo_path: BTreeMap<String, RegistryEntry> = BTreeMap::new();
+    let mut entry_by_id: HashMap<&str, &RegistryEntry> = HashMap::new();
+    let mut entry_by_skill_id: HashMap<&str, &RegistryEntry> = HashMap::new();
+    let mut entry_by_repo_path: HashMap<(&str, &str), &RegistryEntry> = HashMap::new();
     for entry in entries {
-        entry_by_id.insert(entry.id.clone(), entry.clone());
+        entry_by_id.insert(entry.id.as_str(), entry);
         for skill in &entry.skills {
-            entry_by_skill_id.insert(skill.id.clone(), entry.clone());
-            entry_by_repo_path.insert(
-                format!("{}:{}", entry.source.repo, skill.path),
-                entry.clone(),
-            );
+            entry_by_skill_id.insert(skill.id.as_str(), entry);
+            entry_by_repo_path.insert((entry.source.repo.as_str(), skill.path.as_str()), entry);
         }
     }
 
@@ -305,9 +302,10 @@ pub async fn list_installed_packages(
             skill.name.clone()
         };
         let entry = entry_by_id
-            .get(&raw_id)
-            .or_else(|| entry_by_skill_id.get(&raw_id))
-            .or_else(|| entry_by_repo_path.get(&format!("{repo}:{path}")))
+            .get(raw_id.as_str())
+            .copied()
+            .or_else(|| entry_by_skill_id.get(raw_id.as_str()).copied())
+            .or_else(|| entry_by_repo_path.get(&(repo.as_str(), path.as_str())).copied())
             .cloned();
         let id = entry
             .as_ref()
@@ -332,7 +330,7 @@ pub async fn list_installed_packages(
             } else {
                 key.clone()
             };
-            let entry = entry_by_id.get(&id).cloned();
+            let entry = entry_by_id.get(id.as_str()).copied().cloned();
             let group = groups.entry(id.clone()).or_insert_with(|| PackageGroup {
                 id: id.clone(),
                 ..PackageGroup::default()
