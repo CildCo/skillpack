@@ -1,4 +1,4 @@
-import type { RegistryIndex } from '@shared/ipc';
+import type { RegistryIndex, RegistryStatus } from '@shared/ipc';
 import { api } from './api';
 
 let cached: RegistryIndex | null = null;
@@ -33,4 +33,51 @@ export function clearRegistryIndex(): void {
   generation += 1;
   cached = null;
   pending = null;
+}
+
+let statusCached: RegistryStatus | null = null;
+let statusPending: Promise<RegistryStatus | null> | null = null;
+let statusGeneration = 0;
+
+export function getCachedRegistryStatus(): RegistryStatus | null {
+  return statusCached;
+}
+
+export function loadRegistryStatus(
+  options: { force?: boolean } = {},
+): Promise<RegistryStatus | null> {
+  if (!options.force) {
+    if (statusCached) return Promise.resolve(statusCached);
+    if (statusPending) return statusPending;
+  } else {
+    statusGeneration += 1;
+    statusPending = null;
+  }
+  const current = statusGeneration;
+  const request = (
+    typeof api.registryStatus === 'function'
+      ? (api.registryStatus() as Promise<RegistryStatus | null>)
+      : Promise.resolve<RegistryStatus | null>(null)
+  )
+    .then((value) => {
+      if (current === statusGeneration) statusCached = value ?? null;
+      return value ?? null;
+    })
+    .finally(() => {
+      if (current === statusGeneration) statusPending = null;
+    });
+  statusPending = request;
+  return request;
+}
+
+export function setRegistryStatus(value: RegistryStatus | null): void {
+  statusGeneration += 1;
+  statusCached = value;
+  statusPending = null;
+}
+
+export function clearRegistryStatus(): void {
+  statusGeneration += 1;
+  statusCached = null;
+  statusPending = null;
 }
