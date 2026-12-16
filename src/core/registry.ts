@@ -120,7 +120,7 @@ const ContentProfileSchema = ContentSummarySchema.extend({
   scannerVersion: z.number().int().positive(),
   totalFindings: z.number().int().nonnegative().optional(),
   coverage: ContentCoverageSchema.optional(),
-  contentHash: z.string().max(256).optional(),
+  contentHash: z.string().max(262144).optional(),
 });
 
 const ComponentsSchema = z.object({
