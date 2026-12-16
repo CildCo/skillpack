@@ -1,6 +1,6 @@
 {
   "name": "skillpack",
-  "version": "0.3.1",
+  "version": "0.3.4",
   "private": true,
   "description": "Local-first desktop manager for agent skills",
   "license": "MIT",
