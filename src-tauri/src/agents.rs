@@ -14,7 +14,7 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use tokio::process::Command;
 
-const VERSION_TIMEOUT_MS: u64 = 4_000;
+pub const PROBE_TIMEOUT_MS: u64 = 10_000;
 const LATEST_TIMEOUT_MS: u64 = 8_000;
 const LATEST_CONNECT_TIMEOUT_MS: u64 = 4_000;
 const LATEST_CACHE_TTL: Duration = Duration::from_secs(6 * 60 * 60);
@@ -30,6 +30,20 @@ static VERSION_RE: LazyLock<Regex> = LazyLock::new(|| {
 static LATEST_CACHE: LazyLock<Mutex<Option<(Instant, Vec<AgentLatestVersion>)>>> =
     LazyLock::new(|| Mutex::new(None));
 
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentErrorKind {
+    Timeout,
+    SpawnFailed,
+    ExitNonzero,
+    VersionUnparsed,
+    Other,
+}
+
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentInstallation {
@@ -43,6 +57,12 @@ pub struct AgentInstallation {
     pub is_path_default: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    #[serde(default = "default_true")]
+    pub probed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error_kind: Option<AgentErrorKind>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub checked_at: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -68,6 +88,8 @@ pub struct AgentStatus {
     pub cli_runnable: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cli_error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cli_error_kind: Option<AgentErrorKind>,
     pub installations: Vec<AgentInstallation>,
     pub conflict_reasons: Vec<String>,
 }
@@ -77,6 +99,8 @@ pub struct AgentStatus {
 pub struct AgentProbeResult {
     pub checked_at: String,
     pub agents: Vec<AgentStatus>,
+    #[serde(default)]
+    pub refreshing: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -96,7 +120,7 @@ enum LatestSource {
     Github(&'static str),
 }
 
-struct AgentCliSpec {
+pub(crate) struct AgentCliSpec {
     id: &'static str,
     executable: &'static str,
     latest: Option<LatestSource>,
@@ -145,7 +169,7 @@ const CLI_SPECS: &[AgentCliSpec] = &[
     },
 ];
 
-fn cli_spec(id: &str) -> Option<&'static AgentCliSpec> {
+pub(crate) fn cli_spec(id: &str) -> Option<&'static AgentCliSpec> {
     CLI_SPECS.iter().find(|spec| spec.id == id)
 }
 
@@ -156,7 +180,7 @@ pub fn parse_version_output(output: &str) -> Option<String> {
         .map(|value| value.as_str().to_string())
 }
 
-fn normalized_key(path: &Path) -> String {
+pub(crate) fn normalized_key(path: &Path) -> String {
     path.to_string_lossy()
         .replace('\\', "/")
         .trim_end_matches('/')
@@ -249,7 +273,7 @@ fn classify_source(dir: &Path, is_path_default: bool) -> String {
     }
 }
 
-fn find_cli_candidates(spec: &AgentCliSpec) -> Vec<(PathBuf, Option<String>, bool, String)> {
+pub(crate) fn find_cli_candidates(spec: &AgentCliSpec) -> Vec<(PathBuf, Option<String>, bool, String)> {
     let mut dirs: Vec<(PathBuf, bool)> = Vec::new();
     if let Some(raw) = std::env::var_os("PATH") {
         for dir in std::env::split_paths(&raw) {
@@ -300,12 +324,75 @@ fn find_cli_candidates(spec: &AgentCliSpec) -> Vec<(PathBuf, Option<String>, boo
     results
 }
 
-async fn probe_installation(
+#[cfg(windows)]
+struct JobGuard {
+    handle: windows_sys::Win32::Foundation::HANDLE,
+}
+
+// The guard only owns the job handle and is used from a single task; the
+// handle is process-wide, so sending it across await points is safe.
+#[cfg(windows)]
+unsafe impl Send for JobGuard {}
+
+#[cfg(windows)]
+impl JobGuard {
+    fn create() -> Option<Self> {
+        use std::mem::size_of;
+        use windows_sys::Win32::System::JobObjects::{
+            CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        };
+        unsafe {
+            let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            if handle.is_null() {
+                return None;
+            }
+            let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            let ok = SetInformationJobObject(
+                handle,
+                JobObjectExtendedLimitInformation,
+                (&info as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+                size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            );
+            if ok == 0 {
+                windows_sys::Win32::Foundation::CloseHandle(handle);
+                return None;
+            }
+            Some(Self { handle })
+        }
+    }
+
+    fn assign(&self, process: windows_sys::Win32::Foundation::HANDLE) -> bool {
+        use windows_sys::Win32::System::JobObjects::AssignProcessToJobObject;
+        unsafe { AssignProcessToJobObject(self.handle, process) != 0 }
+    }
+
+    fn terminate(&self) {
+        use windows_sys::Win32::System::JobObjects::TerminateJobObject;
+        unsafe {
+            TerminateJobObject(self.handle, 1);
+        }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for JobGuard {
+    fn drop(&mut self) {
+        unsafe {
+            windows_sys::Win32::Foundation::CloseHandle(self.handle);
+        }
+    }
+}
+
+pub(crate) async fn probe_executable(
     path: PathBuf,
     real_path: Option<String>,
     is_path_default: bool,
     source: String,
+    timeout_ms: u64,
 ) -> AgentInstallation {
+    let checked_at = Some(now_iso());
     let path_string = path.to_string_lossy().to_string();
     let is_batch = cfg!(windows)
         && path
@@ -331,21 +418,51 @@ async fn probe_installation(
     {
         command.creation_flags(CREATE_NO_WINDOW);
     }
-    match tokio::time::timeout(
-        Duration::from_millis(VERSION_TIMEOUT_MS),
-        command.output(),
-    )
-    .await
-    {
-        Err(_) => AgentInstallation {
-            path: path_string,
-            real_path,
-            version: None,
-            runnable: false,
-            source,
-            is_path_default,
-            error: Some("version check timed out".to_string()),
-        },
+    let child = match command.spawn() {
+        Ok(child) => child,
+        Err(error) => {
+            return AgentInstallation {
+                path: path_string,
+                real_path,
+                version: None,
+                runnable: false,
+                source,
+                is_path_default,
+                error: Some(error.to_string()),
+                probed: true,
+                error_kind: Some(AgentErrorKind::SpawnFailed),
+                checked_at,
+            };
+        }
+    };
+    #[cfg(windows)]
+    let job = child.raw_handle().and_then(|handle| {
+        let job = JobGuard::create()?;
+        if job.assign(handle) {
+            Some(job)
+        } else {
+            None
+        }
+    });
+    match tokio::time::timeout(Duration::from_millis(timeout_ms), child.wait_with_output()).await {
+        Err(_) => {
+            #[cfg(windows)]
+            if let Some(job) = &job {
+                job.terminate();
+            }
+            AgentInstallation {
+                path: path_string,
+                real_path,
+                version: None,
+                runnable: false,
+                source,
+                is_path_default,
+                error: Some("version check timed out".to_string()),
+                probed: true,
+                error_kind: Some(AgentErrorKind::Timeout),
+                checked_at,
+            }
+        }
         Ok(Err(error)) => AgentInstallation {
             path: path_string,
             real_path,
@@ -354,6 +471,9 @@ async fn probe_installation(
             source,
             is_path_default,
             error: Some(error.to_string()),
+            probed: true,
+            error_kind: Some(AgentErrorKind::Other),
+            checked_at,
         },
         Ok(Ok(output)) => {
             let stdout = String::from_utf8_lossy(&output.stdout);
@@ -361,6 +481,11 @@ async fn probe_installation(
             let combined = format!("{stdout}\n{stderr}");
             let version = parse_version_output(&combined);
             if output.status.success() {
+                let error_kind = if version.is_some() {
+                    None
+                } else {
+                    Some(AgentErrorKind::VersionUnparsed)
+                };
                 AgentInstallation {
                     path: path_string,
                     real_path,
@@ -369,6 +494,9 @@ async fn probe_installation(
                     source,
                     is_path_default,
                     error: None,
+                    probed: true,
+                    error_kind,
+                    checked_at,
                 }
             } else {
                 let detail = stderr
@@ -391,10 +519,22 @@ async fn probe_installation(
                     source,
                     is_path_default,
                     error: Some(detail),
+                    probed: true,
+                    error_kind: Some(AgentErrorKind::ExitNonzero),
+                    checked_at,
                 }
             }
         }
     }
+}
+
+async fn probe_installation(
+    path: PathBuf,
+    real_path: Option<String>,
+    is_path_default: bool,
+    source: String,
+) -> AgentInstallation {
+    probe_executable(path, real_path, is_path_default, source, PROBE_TIMEOUT_MS).await
 }
 
 async fn probe_cli_installations(spec: &AgentCliSpec) -> Vec<AgentInstallation> {
@@ -453,7 +593,7 @@ async fn probe_agent(target: TargetStatus) -> AgentStatus {
         .or_else(|| installations.iter().find(|item| item.runnable))
         .or_else(|| installations.iter().find(|item| item.is_path_default))
         .or_else(|| installations.first());
-    let (status, cli_path, cli_runnable, cli_error, current_version) = match spec {
+    let (status, cli_path, cli_runnable, cli_error, cli_error_kind, current_version) = match spec {
         None => (
             if target.exists {
                 "directory"
@@ -462,6 +602,7 @@ async fn probe_agent(target: TargetStatus) -> AgentStatus {
             },
             None,
             false,
+            None,
             None,
             None,
         ),
@@ -473,6 +614,7 @@ async fn probe_agent(target: TargetStatus) -> AgentStatus {
             },
             None,
             false,
+            None,
             None,
             None,
         ),
@@ -487,6 +629,7 @@ async fn probe_agent(target: TargetStatus) -> AgentStatus {
                 Some(primary.path.clone()),
                 primary.runnable,
                 primary.error.clone(),
+                primary.error_kind,
                 primary.version.clone(),
             )
         }
@@ -513,6 +656,7 @@ async fn probe_agent(target: TargetStatus) -> AgentStatus {
         cli_path,
         cli_runnable,
         cli_error,
+        cli_error_kind,
         installations,
         conflict_reasons: reasons,
     }
@@ -525,6 +669,7 @@ pub async fn agents_probe(home: &str) -> AppResult<AgentProbeResult> {
     Ok(AgentProbeResult {
         checked_at: now_iso(),
         agents,
+        refreshing: false,
     })
 }
 
@@ -696,6 +841,13 @@ mod tests {
             } else {
                 Some("failed".to_string())
             },
+            probed: true,
+            error_kind: if runnable {
+                None
+            } else {
+                Some(AgentErrorKind::Other)
+            },
+            checked_at: None,
         }
     }
 
@@ -759,5 +911,58 @@ mod tests {
             false
         )
         .contains(&"skills-dir-missing".to_string()));
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn probe_executable_classifies_versions_errors_and_timeouts() {
+        use std::fs;
+        let dir = std::env::temp_dir().join(format!(
+            "skillpack-agent-test-{}",
+            crate::util::random_suffix()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+
+        let ok_script = dir.join("ok.cmd");
+        fs::write(&ok_script, "@echo off\r\necho 1.2.3\r\n").unwrap();
+        let ok = probe_executable(ok_script, None, true, "path".into(), 5000).await;
+        assert!(ok.runnable);
+        assert_eq!(ok.version.as_deref(), Some("1.2.3"));
+        assert_eq!(ok.error_kind, None);
+        assert!(ok.probed);
+
+        let fail_script = dir.join("fail.cmd");
+        fs::write(&fail_script, "@echo off\r\necho boom 1>&2\r\nexit /b 3\r\n").unwrap();
+        let failed = probe_executable(fail_script, None, true, "path".into(), 5000).await;
+        assert!(!failed.runnable);
+        assert_eq!(failed.error_kind, Some(AgentErrorKind::ExitNonzero));
+        assert_eq!(failed.error.as_deref(), Some("boom"));
+
+        let slow_script = dir.join("slow.cmd");
+        fs::write(
+            &slow_script,
+            "@echo off\r\nping -n 6 127.0.0.1 >nul\r\necho 1.2.3\r\n",
+        )
+        .unwrap();
+        let timed = probe_executable(slow_script, None, true, "path".into(), 200).await;
+        assert!(!timed.runnable);
+        assert_eq!(timed.error_kind, Some(AgentErrorKind::Timeout));
+
+        let unparsed_script = dir.join("unparsed.cmd");
+        fs::write(&unparsed_script, "@echo off\r\necho no-version-here\r\n").unwrap();
+        let unparsed = probe_executable(unparsed_script, None, true, "path".into(), 5000).await;
+        assert!(unparsed.runnable);
+        assert_eq!(unparsed.version, None);
+        assert_eq!(unparsed.error_kind, Some(AgentErrorKind::VersionUnparsed));
+
+        let spaced_dir = dir.join("dir with space");
+        fs::create_dir_all(&spaced_dir).unwrap();
+        let spaced_script = spaced_dir.join("spaced.cmd");
+        fs::write(&spaced_script, "@echo off\r\necho 2.0.0\r\n").unwrap();
+        let spaced = probe_executable(spaced_script, None, true, "path".into(), 5000).await;
+        assert!(spaced.runnable);
+        assert_eq!(spaced.version.as_deref(), Some("2.0.0"));
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }
