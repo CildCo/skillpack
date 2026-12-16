@@ -6,14 +6,7 @@ import type {
 } from '@shared/ipc';
 import { api } from '../api';
 
-export const AGENT_PROBE_CACHE_TTL_MS = 10 * 60 * 1000;
-export const AGENT_FAILED_PROBE_RETRY_MS = 30 * 1000;
 export const AGENT_LATEST_CACHE_TTL_MS = 10 * 60 * 1000;
-
-interface ProbeCacheEntry {
-  probe: AgentProbeResult;
-  at: number;
-}
 
 interface LatestCacheEntry {
   data: Record<string, AgentLatestVersion>;
@@ -22,7 +15,6 @@ interface LatestCacheEntry {
 
 export interface CachedProbeState {
   cached: AgentProbeResult | null;
-  stale: boolean;
 }
 
 export interface CachedLatestState {
@@ -30,9 +22,8 @@ export interface CachedLatestState {
   stale: boolean;
 }
 
-let probeCache: ProbeCacheEntry | null = null;
-let probeInflight: { id: number; promise: Promise<AgentProbeResult> } | null =
-  null;
+let probeCache: AgentProbeResult | null = null;
+let probeInflight: Promise<AgentProbeResult> | null = null;
 let probeSequence = 0;
 let appliedProbeSequence = 0;
 
@@ -47,6 +38,7 @@ let appliedLatestSequence = 0;
 function fallbackProbe(targets: TargetStatus[]): AgentProbeResult {
   return {
     checkedAt: new Date().toISOString(),
+    refreshing: false,
     agents: targets.map((target) => ({
       ...target,
       pathSource: target.pathSource ?? 'default',
@@ -59,49 +51,40 @@ function fallbackProbe(targets: TargetStatus[]): AgentProbeResult {
   };
 }
 
-function agentProbeFailed(agent: AgentStatus): boolean {
-  return (
-    agent.status === 'installed-broken' ||
-    Boolean(agent.cliError) ||
-    agent.installations.some((installation) => !installation.runnable)
-  );
+export function getCachedProbeState(): CachedProbeState {
+  return { cached: probeCache };
 }
 
-export function getCachedProbeState(now = Date.now()): CachedProbeState {
-  if (!probeCache) return { cached: null, stale: true };
-  const age = Math.max(0, now - probeCache.at);
-  const hasFailure = probeCache.probe.agents.some(agentProbeFailed);
-  const stale =
-    age >= AGENT_PROBE_CACHE_TTL_MS ||
-    (hasFailure && age >= AGENT_FAILED_PROBE_RETRY_MS);
-  return { cached: probeCache.probe, stale };
+export function applyProbeSnapshot(next: AgentProbeResult): void {
+  appliedProbeSequence = ++probeSequence;
+  probeCache = next;
 }
 
 export async function fetchAgentsProbe(
   force = false,
 ): Promise<AgentProbeResult> {
-  if (!force && probeInflight) return probeInflight.promise;
-
+  if (!force && probeInflight) return probeInflight;
   const probe = api.agentsProbe;
   const id = ++probeSequence;
   const promise = (async () => {
     const next =
       typeof probe === 'function'
-        ? await probe()
+        ? await probe({ force })
         : fallbackProbe((await api.detect()) as TargetStatus[]);
-    if (id >= appliedProbeSequence) {
-      appliedProbeSequence = id;
-      probeCache = { probe: next, at: Date.now() };
-    }
     return next;
   })();
-
-  const entry = { id, promise };
-  probeInflight = entry;
+  const tracked = promise.then((next) => {
+    if (id >= appliedProbeSequence) {
+      appliedProbeSequence = id;
+      probeCache = next;
+    }
+    return next;
+  });
+  probeInflight = tracked;
   try {
-    return await promise;
+    return await tracked;
   } finally {
-    if (probeInflight === entry) probeInflight = null;
+    if (probeInflight === tracked) probeInflight = null;
   }
 }
 
@@ -125,9 +108,15 @@ export async function fetchAgentsLatest(
   if (typeof latestVersions !== 'function') {
     return latestCache?.data ?? {};
   }
-
   const id = ++latestSequence;
-  const promise = (async () => {
+  const entry: {
+    id: number;
+    promise: Promise<Record<string, AgentLatestVersion>>;
+  } = {
+    id,
+    promise: Promise.resolve({}),
+  };
+  entry.promise = (async () => {
     const values = await latestVersions({ force });
     const next: Record<string, AgentLatestVersion> = {};
     for (const item of values) next[item.id] = item;
@@ -137,11 +126,9 @@ export async function fetchAgentsLatest(
     }
     return next;
   })();
-
-  const entry = { id, promise };
   latestInflight = entry;
   try {
-    return await promise;
+    return await entry.promise;
   } finally {
     if (latestInflight === entry) latestInflight = null;
   }

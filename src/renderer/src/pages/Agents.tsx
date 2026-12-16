@@ -42,6 +42,7 @@ import { TargetScanDialog } from '../components/TargetScanDialog';
 import { useConsumeQueryParam } from '../hooks/useConsumeQueryParam';
 import { countKey, formatDateTime, type MessageKey, useI18n } from '../i18n';
 import {
+  applyProbeSnapshot,
   fetchAgentsLatest,
   fetchAgentsProbe,
   getCachedAgentsLatest,
@@ -203,7 +204,6 @@ export function Agents() {
   const [addOpen, setAddOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [backgroundRefreshing, setBackgroundRefreshing] = useState(false);
   const [diagnosing, setDiagnosing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -251,7 +251,7 @@ export function Agents() {
   );
 
   const reloadAfterConfigChange = useCallback(() => {
-    void applyProbe(true).catch((error) =>
+    void applyProbe(false).catch((error) =>
       toast.error((error as Error).message),
     );
   }, [applyProbe]);
@@ -262,38 +262,26 @@ export function Agents() {
     if (cached.cached) {
       setProbe(cached.cached);
       setLoading(false);
-      if (cached.stale) {
-        const requestId = ++probeRequestRef.current;
-        setBackgroundRefreshing(true);
-        void fetchAgentsProbe(false)
-          .then((next) => {
-            if (!active || requestId !== probeRequestRef.current) return;
-            setProbe(next);
-            setProbeError(null);
-          })
-          .catch(() => undefined)
-          .finally(() => {
-            if (active) setBackgroundRefreshing(false);
-          });
-      }
     } else {
-      const requestId = ++probeRequestRef.current;
       setLoading(true);
-      void fetchAgentsProbe(false)
-        .then((next) => {
-          if (!active || requestId !== probeRequestRef.current) return;
-          setProbe(next);
-          setProbeError(null);
-        })
-        .catch((error: Error) => {
-          if (!active) return;
+    }
+    const requestId = ++probeRequestRef.current;
+    void fetchAgentsProbe(false)
+      .then((next) => {
+        if (!active || requestId !== probeRequestRef.current) return;
+        setProbe(next);
+        setProbeError(null);
+      })
+      .catch((error: Error) => {
+        if (!active) return;
+        if (!cached.cached) {
           setProbeError(error.message);
           toast.error(error.message);
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    }
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     void loadLatest(false);
     void Promise.resolve()
       .then(() => api.appInfo())
@@ -301,8 +289,18 @@ export function Agents() {
         if (active) setAppInfo(info as AppInfo);
       })
       .catch(() => undefined);
+    const unsubscribe =
+      typeof api.onAgentsUpdated === 'function'
+        ? api.onAgentsUpdated((next) => {
+            if (!active) return;
+            applyProbeSnapshot(next);
+            setProbe(next);
+            setProbeError(null);
+          })
+        : undefined;
     return () => {
       active = false;
+      unsubscribe?.();
     };
   }, [loadLatest]);
 
@@ -334,7 +332,7 @@ export function Agents() {
       const next = await applyProbe(true);
       const count = next.agents.filter((agent) => agent.exists).length;
       toast.success(t(countKey('agents.rescanned', locale, count), { count }));
-      void loadLatest(true);
+      void loadLatest(false);
     } catch (error) {
       toast.error((error as Error).message);
     } finally {
@@ -391,7 +389,7 @@ export function Agents() {
         },
       });
       setEditingId(null);
-      await applyProbe(true);
+      await applyProbe(false);
       toast.success(t('agents.pathSaved'));
     } catch (error) {
       toast.error((error as Error).message);
@@ -419,7 +417,7 @@ export function Agents() {
       } else next[target.id] = entry;
       await api.setConfig({ ...config, targets: next });
       setEditingId(null);
-      await applyProbe(true);
+      await applyProbe(false);
       toast.success(t('agents.pathReset'));
     } catch (error) {
       toast.error((error as Error).message);
@@ -442,7 +440,7 @@ export function Agents() {
       delete next[removeTarget.id];
       await api.setConfig({ ...config, targets: next });
       setRemoveTarget(null);
-      await applyProbe(true);
+      await applyProbe(false);
       toast.success(t('agents.targetRemoved'));
     } catch (error) {
       toast.error((error as Error).message);
@@ -478,19 +476,22 @@ export function Agents() {
     );
   }
 
-  const busyRefreshing = refreshing || backgroundRefreshing;
+  const busyRefreshing = refreshing || Boolean(probe?.refreshing);
   const agents = probe?.agents ?? [];
   const attentionAgents = agents.filter(needsAttention);
   const installedAgents = agents.filter(
     (agent) =>
       !needsAttention(agent) &&
-      (agent.status === 'installed' || agent.status === 'directory'),
+      (agent.status === 'installed' ||
+        agent.status === 'directory' ||
+        agent.status === 'checking'),
   );
   const notInstalledAgents = agents.filter(
     (agent) =>
       !needsAttention(agent) &&
       agent.status !== 'installed' &&
-      agent.status !== 'directory',
+      agent.status !== 'directory' &&
+      agent.status !== 'checking',
   );
   const groups = [
     {
@@ -757,6 +758,16 @@ export function Agents() {
                           </div>
 
                           <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[var(--color-muted)]">
+                            {target.status === 'checking' && (
+                              <span className="inline-flex items-center gap-1">
+                                <Loader2
+                                  size={12}
+                                  className="animate-spin"
+                                  aria-hidden="true"
+                                />
+                                {t('agents.status.checking')}
+                              </span>
+                            )}
                             {hasCurrentVersion && (
                               <span className="inline-flex items-center gap-1">
                                 {target.currentVersion ? (
@@ -882,7 +893,9 @@ export function Agents() {
                               className="mt-1 truncate text-xs text-[var(--color-warning)]"
                               title={target.cliError}
                             >
-                              {target.cliError}
+                              {target.cliErrorKind === 'timeout'
+                                ? t('agents.error.timeout')
+                                : target.cliError}
                             </p>
                           )}
                         </div>
@@ -996,7 +1009,9 @@ export function Agents() {
 
                           {target.cliError && (
                             <p className="break-all text-[var(--color-warning)]">
-                              {target.cliError}
+                              {target.cliErrorKind === 'timeout'
+                                ? t('agents.error.timeout')
+                                : target.cliError}
                             </p>
                           )}
 
@@ -1052,7 +1067,9 @@ export function Agents() {
                                       <span className="font-mono text-[11px] text-[var(--color-ink)]">
                                         {installation.version
                                           ? `v${installation.version}`
-                                          : t('agents.versionUnknown')}
+                                          : installation.probed === false
+                                            ? t('agents.status.checking')
+                                            : t('agents.versionUnknown')}
                                       </span>
                                       <Badge>
                                         {t(
@@ -1064,18 +1081,24 @@ export function Agents() {
                                       {installation.isPathDefault && (
                                         <Badge>{t('agents.pathDefault')}</Badge>
                                       )}
-                                      {!installation.runnable && (
+                                      {installation.probed === false ? (
+                                        <Badge>
+                                          {t('agents.status.checking')}
+                                        </Badge>
+                                      ) : !installation.runnable ? (
                                         <Badge tone="medium">
                                           {t('agents.status.installedBroken')}
                                         </Badge>
-                                      )}
+                                      ) : null}
                                     </div>
                                     <p className="mt-1 break-all font-mono text-[11px] text-[var(--color-muted)]">
                                       {installation.path}
                                     </p>
                                     {installation.error && (
                                       <p className="mt-1 break-all text-[var(--color-warning)]">
-                                        {installation.error}
+                                        {installation.errorKind === 'timeout'
+                                          ? t('agents.error.timeout')
+                                          : installation.error}
                                       </p>
                                     )}
                                   </li>
