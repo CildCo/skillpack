@@ -54,7 +54,7 @@ pub async fn open_skill_source(home: &str, name: &str) -> AppResult<String> {
     Ok(dir)
 }
 
-pub async fn resolve_reveal_target(home: &str, name: &str, file: &str) -> AppResult<String> {
+pub async fn resolve_skill_file(home: &str, name: &str, file: &str) -> AppResult<String> {
     let Some((source_dir, _)) = resolve_skill_source(home, name).await? else {
         return Err(AppError::environment(
             "source unavailable; refresh the store or reinstall",
@@ -84,4 +84,8 @@ pub async fn resolve_reveal_target(home: &str, name: &str, file: &str) -> AppRes
         return Err(AppError::environment("file not found"));
     }
     Ok(real_target.to_string_lossy().to_string())
+}
+
+pub async fn resolve_reveal_target(home: &str, name: &str, file: &str) -> AppResult<String> {
+    resolve_skill_file(home, name, file).await
 }

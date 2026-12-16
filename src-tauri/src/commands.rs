@@ -33,10 +33,13 @@ use crate::registry_cache::{
 use crate::updates::{update_package, UpdatePackageOptions};
 use crate::registry_install::{install_from_registry, RegistryInstallOptions};
 use crate::skill_content::read_skill_content;
-use crate::skill_source::{open_skill_source, resolve_reveal_target, resolve_skill_source};
+use crate::skill_source::{
+    open_skill_source, resolve_reveal_target, resolve_skill_file, resolve_skill_source,
+};
 use crate::target_scanner::{discover_skill_dirs, DiscoverOptions};
 use crate::targets::{detect_targets, is_known_skills_dir};
 use crate::types::{
+    SkillFilePreview,
     AppInfo, AuditInstalledResult, InstalledOverview, InstalledSkill, RegistryTranslations,
     SkillpackConfig, TargetStatus,
 };
@@ -169,6 +172,60 @@ fn validate_skill_name(value: &str) -> AppResult<String> {
 pub async fn targets_detect(state: State<'_, AppState>) -> AppResult<Vec<TargetStatus>> {
     logged(&state, "targets:detect", async {
         detect_targets(&state.home, None).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn agents_probe(
+    state: State<'_, AppState>,
+) -> AppResult<crate::agents::AgentProbeResult> {
+    logged(&state, "agents:probe", async {
+        let result = crate::agents::agents_probe(&state.home).await?;
+        let installed = result
+            .agents
+            .iter()
+            .filter(|agent| agent.exists)
+            .count();
+        state.logger.log(
+            "info",
+            "agents.probe",
+            json!({
+                "agents": result.agents.len(),
+                "available": installed,
+                "conflicts": result.agents.iter().filter(|agent| !agent.conflict_reasons.is_empty()).count(),
+            }),
+            None,
+        );
+        Ok(result)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn agents_latest_versions(
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<Vec<crate::agents::AgentLatestVersion>> {
+    logged(&state, "agents:latestVersions", async {
+        let body = payload_value(&payload);
+        let force = optional_bool(body, "force").unwrap_or(false);
+        let result = crate::agents::agents_latest_versions(force).await;
+        let with_version = result
+            .iter()
+            .filter(|item| item.latest_version.is_some())
+            .count();
+        state.logger.log(
+            "info",
+            "agents.latestVersions",
+            json!({
+                "count": result.len(),
+                "withVersion": with_version,
+                "force": force,
+            }),
+            None,
+        );
+        Ok(result)
     })
     .await
 }
@@ -668,6 +725,58 @@ pub async fn skills_reveal_file(state: State<'_, AppState>, payload: Value) -> A
             None,
         );
         Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skills_read_file(
+    state: State<'_, AppState>,
+    payload: Value,
+) -> AppResult<SkillFilePreview> {
+    logged(&state, "skills:readFile", async {
+        let body = payload_value(&payload);
+        let name = validate_skill_name(&require_str(body, "name")?)?;
+        let file = require_str(body, "file")?;
+        if file.is_empty() || file.len() > 4096 {
+            return Err(AppError::config("file is invalid"));
+        }
+        let target = resolve_skill_file(&state.home, &name, &file).await?;
+        let info = tokio::fs::metadata(&target)
+            .await
+            .map_err(|_| AppError::environment("file not found"))?;
+        if info.len() > 256 * 1024 {
+            let bytes = tokio::fs::read(&target)
+                .await
+                .map_err(|_| AppError::environment("file not found"))?;
+            let preview: Vec<u8> = bytes.into_iter().take(256 * 1024).collect();
+            if preview.contains(&0) {
+                return Err(AppError::environment("binary file cannot be previewed"));
+            }
+            return Ok(SkillFilePreview {
+                text: String::from_utf8_lossy(&preview).to_string(),
+                truncated: true,
+                size: info.len(),
+            });
+        }
+        let bytes = tokio::fs::read(&target)
+            .await
+            .map_err(|_| AppError::environment("file not found"))?;
+        if bytes.contains(&0) {
+            return Err(AppError::environment("binary file cannot be previewed"));
+        }
+        let result = SkillFilePreview {
+            text: String::from_utf8_lossy(&bytes).to_string(),
+            truncated: false,
+            size: info.len(),
+        };
+        state.logger.log(
+            "info",
+            "skills.readFile",
+            json!({ "name": name, "file": file }),
+            None,
+        );
+        Ok(result)
     })
     .await
 }

@@ -559,7 +559,7 @@ pub async fn update_package(options: UpdatePackageOptions) -> AppResult<UpdatePa
                 &plan.skill_dir,
                 &ScanOptions {
                     skill_id: Some(plan.skill.id.clone()),
-                    include_hooks: false,
+                    include_hooks: true,
                     limit: Some(5),
                 },
             )

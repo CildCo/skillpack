@@ -105,9 +105,7 @@ fn validate_config(config: &mut SkillpackConfig) -> AppResult<()> {
 fn normalize_config(mut config: SkillpackConfig) -> SkillpackConfig {
     if let Some(audit) = &config.audit {
         if audit.fail_on != "none" && config.content.fail_on == "none" {
-            config.content = SkillpackContentConfig {
-                fail_on: "review".to_string(),
-            };
+            config.content.fail_on = "review".to_string();
         }
     }
     config

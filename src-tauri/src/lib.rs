@@ -1,3 +1,4 @@
+pub mod agents;
 pub mod archive;
 pub mod commands;
 pub mod components;
@@ -63,6 +64,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::targets_detect,
             commands::targets_discover,
+            commands::agents_probe,
+            commands::agents_latest_versions,
             commands::skills_list,
             commands::skills_list_packages,
             commands::skills_inspect,
@@ -74,6 +77,7 @@ pub fn run() {
             commands::skills_audit_installed,
             commands::skills_open_source,
             commands::skills_reveal_file,
+            commands::skills_read_file,
             commands::skills_verify,
             commands::system_copy_text,
             commands::system_app_info,

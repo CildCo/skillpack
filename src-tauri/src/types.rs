@@ -147,6 +147,28 @@ pub struct ContentSummary {
     pub summary: ContentCounts,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentSkippedFile {
+    #[serde(default)]
+    pub file: String,
+    #[serde(default)]
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentCoverage {
+    #[serde(default)]
+    pub files_total: u32,
+    #[serde(default)]
+    pub files_scanned: u32,
+    #[serde(default)]
+    pub files_skipped: u32,
+    #[serde(default)]
+    pub skipped: Vec<ContentSkippedFile>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ContentProfile {
@@ -159,6 +181,20 @@ pub struct ContentProfile {
     pub scanned_at: String,
     #[serde(default)]
     pub scanner_version: u32,
+    #[serde(default)]
+    pub total_findings: u32,
+    #[serde(default)]
+    pub coverage: ContentCoverage,
+    #[serde(default)]
+    pub content_hash: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillFilePreview {
+    pub text: String,
+    pub truncated: bool,
+    pub size: u64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -819,6 +855,8 @@ pub struct SkillpackTargetConfig {
 pub struct SkillpackContentConfig {
     #[serde(default = "default_fail_on")]
     pub fail_on: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub trusted: BTreeMap<String, String>,
 }
 
 fn default_fail_on() -> String {
@@ -887,6 +925,7 @@ impl Default for SkillpackContentConfig {
     fn default() -> Self {
         Self {
             fail_on: "none".to_string(),
+            trusted: BTreeMap::new(),
         }
     }
 }

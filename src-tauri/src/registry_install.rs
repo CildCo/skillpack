@@ -247,7 +247,7 @@ pub async fn install_from_registry(
             &skill_dir,
             &ScanOptions {
                 skill_id: Some(skill.id.clone()),
-                include_hooks: false,
+                include_hooks: true,
                 limit: Some(5),
             },
         )
