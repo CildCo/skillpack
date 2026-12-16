@@ -973,6 +973,19 @@ mod tests {
         let service = AgentProbeService::new(&home, Logger::new(&home));
         service.ensure_cache_loaded();
         assert!(service.state.cache.lock().unwrap().entries.is_empty());
+        let config = AgentProbeConfig::default();
+        let cache = service.state.cache.lock().unwrap().clone();
+        let plan = plan_target_with_candidates(
+            &target("gemini"),
+            true,
+            vec![candidate("/bin/gemini", 50)],
+            &config,
+            &cache,
+            false,
+            1_000,
+        );
+        assert_eq!(plan.jobs.len(), 1);
+        assert_eq!(plan.status.status, "checking");
 
         let job = ProbeJob {
             cache_key: "/bin/fake".to_string(),
@@ -1022,5 +1035,17 @@ mod tests {
         let values = service.latest_versions(false).await;
         assert_eq!(values.len(), 1);
         assert_eq!(values[0].latest_version.as_deref(), Some("9.9.9"));
+    }
+
+    #[test]
+    fn corrupt_or_empty_latest_cache_is_ignored() {
+        let home = temp_home("latest-corrupt");
+        std::fs::write(latest_cache_path(&home), "{\"version\":1,\"values\":[").unwrap();
+        let service = AgentProbeService::new(&home, Logger::new(&home));
+        assert!(service.cached_latest_fresh().is_none());
+
+        std::fs::write(latest_cache_path(&home), "").unwrap();
+        let empty_service = AgentProbeService::new(&home, Logger::new(&home));
+        assert!(empty_service.cached_latest_fresh().is_none());
     }
 }

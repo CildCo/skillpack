@@ -9,7 +9,10 @@ import type {
 } from '../../../src/core/types.js';
 import { resetInstalledStore } from '../../../src/renderer/src/installed-store';
 import { Skills } from '../../../src/renderer/src/pages/Skills';
-import { clearRegistryStatus } from '../../../src/renderer/src/registry-store';
+import {
+  clearRegistryStatus,
+  getCachedRegistryStatus,
+} from '../../../src/renderer/src/registry-store';
 import { clearRegistryTranslations } from '../../../src/renderer/src/translation-store';
 import { renderWithI18n } from './render';
 
@@ -781,5 +784,30 @@ describe('Skills (installed packages)', () => {
         text: '/pony-a',
       }),
     );
+  });
+
+  it('clears cached registry status after an index update check', async () => {
+    const registryCheckUpdate = vi.fn().mockResolvedValue({
+      available: false,
+      checkedAt: '2026-12-16T00:00:00Z',
+      local: { generatedAt: null, entryCount: 1, indexHash: null },
+      remote: null,
+    });
+    const registryStatus = vi.fn().mockResolvedValue({
+      configured: true,
+      updateAvailable: false,
+      lastCheckedAt: null,
+    });
+    mockApi({
+      getConfig: vi
+        .fn()
+        .mockResolvedValue({ registry: { updateCheck: 'daily' } }),
+      registryStatus,
+      registryCheckUpdate,
+    });
+    renderSkills();
+    await screen.findByText('ponytail');
+    await waitFor(() => expect(registryCheckUpdate).toHaveBeenCalled());
+    expect(getCachedRegistryStatus()).toBeNull();
   });
 });

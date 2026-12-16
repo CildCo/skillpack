@@ -12,7 +12,10 @@ import type {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetInstalledStore } from '../../../src/renderer/src/installed-store';
+import {
+  loadInstalledData,
+  resetInstalledStore,
+} from '../../../src/renderer/src/installed-store';
 import { Audit } from '../../../src/renderer/src/pages/Audit';
 import { renderWithI18n } from './render';
 
@@ -574,5 +577,37 @@ describe('Audit', () => {
     expect(
       screen.getByRole('button', { name: 'Remove trust' }),
     ).toBeInTheDocument();
+  });
+
+  it('keeps expanded view state when background revalidation returns unchanged data', async () => {
+    let now = 1_700_000_000_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      window.skillpack = {
+        listPackages: vi.fn().mockResolvedValue(overview()),
+        detect: vi.fn().mockResolvedValue([]),
+      } as never;
+      await loadInstalledData();
+      now += 6_000;
+      let resolvePackages: (value: InstalledOverview) => void = () => undefined;
+      const pending = new Promise<InstalledOverview>((resolve) => {
+        resolvePackages = resolve;
+      });
+      mockApi({
+        listPackages: vi.fn().mockReturnValue(pending),
+      });
+      renderAudit();
+      await expandSkill('demo');
+      expect(
+        screen.getByRole('button', { name: 'Hide results for demo' }),
+      ).toHaveAttribute('aria-expanded', 'true');
+      resolvePackages(overview());
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(
+        screen.getByRole('button', { name: 'Hide results for demo' }),
+      ).toHaveAttribute('aria-expanded', 'true');
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });

@@ -244,6 +244,7 @@ export function Audit() {
   const [openSkill, setOpenSkill] = useState<string | null>(null);
   const [openFinding, setOpenFinding] = useState<string | null>(null);
   const autoAll = useRef(false);
+  const overviewSignatureRef = useRef<string | null>(null);
 
   const applyResult = (name: string, result: AuditInstalledResult) => {
     setRows((current) => ({
@@ -294,8 +295,27 @@ export function Audit() {
 
   useEffect(() => {
     if (!overview) return;
+    const nextItems = buildItems(overview);
+    // Revalidation yields a new object with identical content; keep view state unless content changed.
+    const signature = JSON.stringify(
+      nextItems.map((item) => ({
+        key: item.key,
+        name: item.name,
+        version: item.version ?? null,
+        skills: item.skills.map((skill) => [
+          skill.name,
+          skill.hash,
+          skill.status,
+          skill.content?.scannedAt ?? null,
+          skill.content?.findings.length ?? 0,
+          skill.updateAvailable ?? false,
+        ]),
+      })),
+    );
+    if (overviewSignatureRef.current === signature) return;
+    overviewSignatureRef.current = signature;
     setRows(seedRows(overview));
-    setItems(buildItems(overview));
+    setItems(nextItems);
     setSelectedKey(null);
     setOpenSkill(null);
     setOpenFinding(null);

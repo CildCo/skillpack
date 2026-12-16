@@ -259,6 +259,7 @@ export function Skills() {
         if (age > interval * 3_600_000) {
           const result =
             (await api.registryCheckUpdate()) as RegistryUpdateStatus;
+          clearRegistryStatus();
           if (!cancelled) setIndexUpdate(Boolean(result.available));
         } else if (!cancelled && status.updateAvailable) {
           setIndexUpdate(true);
