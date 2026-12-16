@@ -1,8 +1,4 @@
-import type {
-  InstalledOverview,
-  RegistryStatus,
-  TargetStatus,
-} from '@shared/ipc';
+import type { RegistryStatus } from '@shared/ipc';
 import {
   packageHasReviewFindings,
   packageHasUncheckedSkills,
@@ -28,6 +24,14 @@ import { Card } from '../components/Card';
 import { PageHeader } from '../components/PageHeader';
 import { Skeleton } from '../components/Skeleton';
 import { countKey, formatDateTime, useI18n } from '../i18n';
+import { useInstalledData } from '../installed-store';
+import {
+  clearRegistryIndex,
+  clearRegistryStatus,
+  getCachedRegistryStatus,
+  loadRegistryStatus,
+} from '../registry-store';
+import { clearRegistryTranslations } from '../translation-store';
 
 const CHECKLIST_KEY = 'skillpack.dashboard.checklistDismissed';
 
@@ -69,34 +73,37 @@ function ChecklistRow({ done, label }: { done: boolean; label: string }) {
 
 export function Dashboard() {
   const { locale, t } = useI18n();
-  const [targets, setTargets] = useState<TargetStatus[] | null>(null);
-  const [overview, setOverview] = useState<InstalledOverview | null>(null);
-  const [status, setStatus] = useState<RegistryStatus | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: installedData,
+    error: installedError,
+    reload: reloadInstalled,
+  } = useInstalledData();
+  const [status, setStatus] = useState<RegistryStatus | null>(() =>
+    getCachedRegistryStatus(),
+  );
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [dismissed, setDismissed] = useState(
     () => localStorage.getItem(CHECKLIST_KEY) === '1',
   );
 
-  const load = useCallback(async () => {
-    setError(null);
+  const loadStatus = useCallback(async (force = false) => {
+    setStatusError(null);
     try {
-      const [nextTargets, nextOverview, nextStatus] = await Promise.all([
-        api.detect(),
-        api.listPackages(),
-        api.registryStatus(),
-      ]);
-      setTargets(nextTargets as TargetStatus[]);
-      setOverview(nextOverview as InstalledOverview);
-      setStatus(nextStatus as RegistryStatus);
+      setStatus(await loadRegistryStatus({ force }));
     } catch (nextError) {
-      setError((nextError as Error).message);
+      setStatusError((nextError as Error).message);
     }
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void reloadInstalled();
+    void loadStatus();
+  }, [reloadInstalled, loadStatus]);
+
+  const load = useCallback(async () => {
+    await Promise.all([reloadInstalled(true), loadStatus(true)]);
+  }, [reloadInstalled, loadStatus]);
 
   const dismissChecklist = () => {
     localStorage.setItem(CHECKLIST_KEY, '1');
@@ -107,6 +114,9 @@ export function Dashboard() {
     setRefreshing(true);
     try {
       await api.registryRefresh();
+      clearRegistryIndex();
+      clearRegistryStatus();
+      clearRegistryTranslations();
       toast.success(t('dashboard.refreshDone'));
       await load();
     } catch (nextError) {
@@ -119,6 +129,8 @@ export function Dashboard() {
       setRefreshing(false);
     }
   };
+
+  const error = statusError ?? installedError;
 
   if (error) {
     return (
@@ -137,6 +149,9 @@ export function Dashboard() {
       </div>
     );
   }
+
+  const targets = installedData?.targets ?? null;
+  const overview = installedData?.overview ?? null;
 
   if (!targets || !overview || !status) {
     return <Skeleton className="h-40 w-full" />;

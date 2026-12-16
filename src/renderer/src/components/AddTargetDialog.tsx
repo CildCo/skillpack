@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from 'react';
 import { toast } from 'sonner';
 import { api } from '../api';
 import { useI18n } from '../i18n';
+import { invalidateInstalledData } from '../installed-store';
 import { Button } from './Button';
 
 interface ConfigShape {
@@ -90,6 +91,7 @@ export function AddTargetDialog({
           [id]: { name: displayName, skillsDir: value, enabled: true },
         },
       });
+      invalidateInstalledData();
       toast.success(t('agents.added'));
       onAdded();
       onOpenChange(false);

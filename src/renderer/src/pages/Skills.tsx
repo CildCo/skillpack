@@ -64,7 +64,12 @@ import { UpdateReportDialog } from '../components/UpdateReportDialog';
 import { addFavorite, removeFavorite, useFavorites } from '../favorites-store';
 import { useConsumeQueryParam } from '../hooks/useConsumeQueryParam';
 import { countKey, formatDateTime, type MessageKey, useI18n } from '../i18n';
-import { setRegistryIndex } from '../registry-store';
+import { useInstalledData } from '../installed-store';
+import {
+  clearRegistryStatus,
+  loadRegistryStatus,
+  setRegistryIndex,
+} from '../registry-store';
 import {
   clearRegistryTranslations,
   loadRegistryTranslations,
@@ -129,8 +134,13 @@ function componentsSummary(
 
 export function Skills() {
   const { locale, t } = useI18n();
-  const [overview, setOverview] = useState<InstalledOverview | null>(null);
-  const [targets, setTargets] = useState<TargetStatus[]>([]);
+  const {
+    data: installedData,
+    error,
+    reload: reloadInstalled,
+  } = useInstalledData();
+  const overview = installedData?.overview ?? null;
+  const targets = installedData?.targets ?? [];
   const [query, setQuery] = useState('');
   const [targetFilter, setTargetFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -160,7 +170,6 @@ export function Skills() {
     entries: {},
     skills: {},
   });
-  const [error, setError] = useState<string | null>(null);
   const [indexUpdate, setIndexUpdate] = useState(false);
   const [indexRefreshing, setIndexRefreshing] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
@@ -224,23 +233,9 @@ export function Skills() {
     setManageMode(true);
   };
 
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const [nextOverview, nextTargets] = await Promise.all([
-        api.listPackages(),
-        api.detect(),
-      ]);
-      setOverview(nextOverview as InstalledOverview);
-      setTargets(nextTargets as TargetStatus[]);
-    } catch (nextError) {
-      setError((nextError as Error).message);
-    }
-  }, []);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    void reloadInstalled();
+  }, [reloadInstalled]);
 
   useEffect(() => {
     let cancelled = false;
@@ -258,8 +253,8 @@ export function Skills() {
         };
         const mode = config.registry?.updateCheck ?? 'daily';
         if (mode === 'off') return;
-        const status = (await api.registryStatus()) as RegistryStatus;
-        if (!status.configured) return;
+        const status = await loadRegistryStatus();
+        if (!status?.configured) return;
         const interval = mode === 'daily' ? 24 : 7 * 24;
         const age = status.lastCheckedAt
           ? Date.now() - Date.parse(status.lastCheckedAt)
@@ -296,9 +291,10 @@ export function Skills() {
         clearRegistryTranslations();
         void loadRegistryTranslations().then(setTranslations);
       }
+      clearRegistryStatus();
       setIndexUpdate(false);
       toast.success(t('skills.indexRefreshed'));
-      await load();
+      await reloadInstalled(true);
     } catch (refreshError) {
       toast.error((refreshError as Error).message);
     } finally {
@@ -496,7 +492,7 @@ export function Skills() {
           }),
         );
       }
-      await load();
+      await reloadInstalled(true);
     } catch (syncError) {
       setBulkError([(syncError as Error).message]);
       toast.error((syncError as Error).message);
@@ -553,7 +549,7 @@ export function Skills() {
           (reports.length === 1 ? `: ${reports[0].name}` : ''),
       );
     }
-    await load();
+    await reloadInstalled(true);
     setPending(false);
   };
 
@@ -687,7 +683,7 @@ export function Skills() {
         if (!skillFailed) setDetail(null);
       }
     }
-    await load();
+    await reloadInstalled(true);
     setPending(false);
   };
 
@@ -770,7 +766,10 @@ export function Skills() {
           title={t('common.loadFailed')}
           description={error}
           action={
-            <Button variant="secondary" onClick={() => void load()}>
+            <Button
+              variant="secondary"
+              onClick={() => void reloadInstalled(true)}
+            >
               <RefreshCw size={16} aria-hidden="true" />
               {t('common.retry')}
             </Button>

@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { api } from '../api';
 import { countKey, useI18n } from '../i18n';
+import { invalidateInstalledData } from '../installed-store';
 import { Button } from './Button';
 
 type ScanScope = 'home' | 'folder';
@@ -150,6 +151,7 @@ export function TargetScanDialog({
         })),
       );
       await api.setConfig(next);
+      invalidateInstalledData();
       onAdded();
       onClose();
     } catch (error) {

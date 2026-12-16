@@ -41,6 +41,7 @@ import { Skeleton } from '../components/Skeleton';
 import { TargetScanDialog } from '../components/TargetScanDialog';
 import { useConsumeQueryParam } from '../hooks/useConsumeQueryParam';
 import { countKey, formatDateTime, type MessageKey, useI18n } from '../i18n';
+import { invalidateInstalledData } from '../installed-store';
 import {
   applyProbeSnapshot,
   fetchAgentsLatest,
@@ -251,6 +252,7 @@ export function Agents() {
   );
 
   const reloadAfterConfigChange = useCallback(() => {
+    invalidateInstalledData();
     void applyProbe(false).catch((error) =>
       toast.error((error as Error).message),
     );
@@ -389,6 +391,7 @@ export function Agents() {
         },
       });
       setEditingId(null);
+      invalidateInstalledData();
       await applyProbe(false);
       toast.success(t('agents.pathSaved'));
     } catch (error) {
@@ -417,6 +420,7 @@ export function Agents() {
       } else next[target.id] = entry;
       await api.setConfig({ ...config, targets: next });
       setEditingId(null);
+      invalidateInstalledData();
       await applyProbe(false);
       toast.success(t('agents.pathReset'));
     } catch (error) {
@@ -440,6 +444,7 @@ export function Agents() {
       delete next[removeTarget.id];
       await api.setConfig({ ...config, targets: next });
       setRemoveTarget(null);
+      invalidateInstalledData();
       await applyProbe(false);
       toast.success(t('agents.targetRemoved'));
     } catch (error) {

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../../../src/renderer/src/components/AppShell';
 import { reloadFavorites } from '../../../src/renderer/src/favorites-store';
+import { resetInstalledStore } from '../../../src/renderer/src/installed-store';
 import { Favorites } from '../../../src/renderer/src/pages/Favorites';
 import { Skills } from '../../../src/renderer/src/pages/Skills';
 import { renderWithI18n } from './render';
@@ -93,6 +94,7 @@ function renderFavorites(locale: 'en' | 'zh-CN' = 'en') {
 describe('Favorites page', () => {
   beforeEach(() => {
     localStorage.clear();
+    resetInstalledStore();
   });
 
   it('shows a sidebar navigation entry with count instead of skill rows', async () => {
@@ -309,5 +311,28 @@ describe('Favorites page', () => {
         name: 'Remove alpha from favorites',
       }),
     ).toBeInTheDocument();
+  });
+
+  it('throttles window focus reloads within five seconds', async () => {
+    let now = 1_700_000_000_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      const api = mockApi({ favorites: [{ skillName: 'alpha' }] });
+      await reloadFavorites();
+      renderFavorites();
+      await screen.findByText('alpha');
+      const initialCalls = api.listPackages.mock.calls.length;
+      window.dispatchEvent(new Event('focus'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(api.listPackages.mock.calls.length).toBe(initialCalls);
+      now += 6_000;
+      window.dispatchEvent(new Event('focus'));
+      window.dispatchEvent(new Event('focus'));
+      await waitFor(() =>
+        expect(api.listPackages.mock.calls.length).toBe(initialCalls + 1),
+      );
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });

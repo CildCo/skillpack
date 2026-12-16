@@ -1,8 +1,4 @@
-import type {
-  InstalledOverview,
-  RegistryTranslations,
-  TargetStatus,
-} from '@shared/ipc';
+import type { RegistryTranslations } from '@shared/ipc';
 import {
   Copy,
   ListChecks,
@@ -13,7 +9,7 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { api } from '../api';
@@ -36,63 +32,39 @@ import {
   installedSkillEntries,
 } from '../favorites-utils';
 import { countKey, useI18n } from '../i18n';
+import { useInstalledData } from '../installed-store';
 import { loadRegistryTranslations } from '../translation-store';
 
 const EMPTY_TRANSLATIONS: RegistryTranslations = { entries: {}, skills: {} };
 
-function hasApi(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    Boolean(window.skillpack) &&
-    typeof api.listPackages === 'function'
-  );
-}
-
 export function Favorites() {
   const { locale, t } = useI18n();
   const favorites = useFavorites();
-  const [overview, setOverview] = useState<InstalledOverview | null>(null);
-  const [targets, setTargets] = useState<TargetStatus[]>([]);
+  const {
+    data: installedData,
+    loading,
+    error,
+    reload: reloadInstalled,
+  } = useInstalledData();
+  const overview = installedData?.overview ?? null;
+  const targets = installedData?.targets ?? [];
   const [translations, setTranslations] =
     useState<RegistryTranslations>(EMPTY_TRANSLATIONS);
   const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [managerOpen, setManagerOpen] = useState(false);
   const [editingFavorite, setEditingFavorite] = useState<{
     skillName: string;
     note: string;
   } | null>(null);
 
-  const load = useCallback(async () => {
-    setError(null);
-    if (!hasApi()) {
-      setOverview({ packages: [], localSkills: [] });
-      setTargets([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    try {
-      const [nextOverview, nextTargets] = await Promise.all([
-        api.listPackages(),
-        typeof api.detect === 'function' ? api.detect() : Promise.resolve([]),
-      ]);
-      setOverview(nextOverview as InstalledOverview);
-      setTargets(nextTargets as TargetStatus[]);
-    } catch (nextError) {
-      setError((nextError as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void load();
-    const onFocus = () => void load();
+    void reloadInstalled();
+    const onFocus = () => {
+      void reloadInstalled();
+    };
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
-  }, [load]);
+  }, [reloadInstalled]);
 
   useEffect(() => {
     if (
@@ -278,7 +250,10 @@ export function Favorites() {
           title={t('common.loadFailed')}
           description={error}
           action={
-            <Button variant="secondary" onClick={() => void load()}>
+            <Button
+              variant="secondary"
+              onClick={() => void reloadInstalled(true)}
+            >
               {t('common.retry')}
             </Button>
           }
@@ -453,7 +428,7 @@ export function Favorites() {
         open={managerOpen}
         onOpenChange={(next) => {
           setManagerOpen(next);
-          if (!next) void load();
+          if (!next) void reloadInstalled(true);
         }}
       />
       <FavoriteNoteDialog

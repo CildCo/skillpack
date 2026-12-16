@@ -22,6 +22,7 @@ import { Card } from '../components/Card';
 import { PageHeader } from '../components/PageHeader';
 import { ReloadReminder } from '../components/ReloadReminder';
 import { countKey, type MessageKey, useI18n } from '../i18n';
+import { invalidateInstalledData } from '../installed-store';
 
 const RECENT_KEY = 'skillpack.recentSkillFolders';
 
@@ -190,6 +191,7 @@ export function AddSkill() {
       })) as InstallResult[];
       setResults(next);
       setStep('results');
+      invalidateInstalledData();
       const succeeded = next.filter(
         (result) => result.ok && result.action !== 'skipped',
       ).length;

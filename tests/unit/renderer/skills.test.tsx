@@ -8,6 +8,8 @@ import type {
   InstalledSkill,
 } from '../../../src/core/types.js';
 import { Skills } from '../../../src/renderer/src/pages/Skills';
+import { resetInstalledStore } from '../../../src/renderer/src/installed-store';
+import { clearRegistryStatus } from '../../../src/renderer/src/registry-store';
 import { clearRegistryTranslations } from '../../../src/renderer/src/translation-store';
 import { renderWithI18n } from './render';
 
@@ -145,6 +147,8 @@ function overview(): InstalledOverview {
 
 beforeEach(() => {
   clearRegistryTranslations();
+  clearRegistryStatus();
+  resetInstalledStore();
 });
 
 function mockApi(overrides: Record<string, unknown> = {}) {

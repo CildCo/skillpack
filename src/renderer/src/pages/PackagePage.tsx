@@ -46,6 +46,7 @@ import { UpdateReportDialog } from '../components/UpdateReportDialog';
 import { VerificationBadge } from '../components/VerificationBadge';
 import { type MessageKey, useI18n } from '../i18n';
 import { licenseLabel, licenseNote } from '../i18n/license';
+import { useInstalledData } from '../installed-store';
 import { loadRegistryIndex } from '../registry-store';
 import { loadRegistryTranslations } from '../translation-store';
 
@@ -134,12 +135,15 @@ export function PackagePage() {
   const [componentsMessage, setComponentsMessage] = useState<string | null>(
     null,
   );
-  const [installedPackage, setInstalledPackage] =
-    useState<InstalledPackage | null>(null);
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const [updateReport, setUpdateReport] = useState<UpdatePackageResult | null>(
     null,
   );
+  const {
+    data: installedData,
+    reload: reloadInstalled,
+  } = useInstalledData();
+  const targetsInitialized = useRef(false);
 
   const entry: RegistryEntry | null =
     index?.entries.find((item) => item.id === id) ?? null;
@@ -152,21 +156,11 @@ export function PackagePage() {
       entry.components.hooks
     : 0;
   const risky = entry?.tier === 'community' || entry?.license === 'unknown';
-
-  const refreshInstalled = useCallback(async () => {
-    if (!entry || typeof api.listPackages !== 'function') return;
-    try {
-      const overview = (await api.listPackages()) as InstalledOverview;
-      const next = overview.packages.find((pkg) => pkg.id === entry.id);
-      setInstalledPackage(next ?? null);
-    } catch {
-      setInstalledPackage(null);
-    }
-  }, [entry]);
-
-  useEffect(() => {
-    void refreshInstalled();
-  }, [refreshInstalled]);
+  const installedPackage: InstalledPackage | null = useMemo(
+    () =>
+      installedData?.overview.packages.find((pkg) => pkg.id === id) ?? null,
+    [installedData, id],
+  );
 
   useEffect(() => {
     loadRegistryIndex()
@@ -183,17 +177,20 @@ export function PackagePage() {
   }, [locale]);
 
   useEffect(() => {
-    api
-      .detect()
-      .then((next) => {
-        const detected = (next as TargetStatus[]).filter(
-          (target) => target.exists && target.writable,
-        );
-        setTargets(detected);
-        setSelectedTargets(detected.map((target) => target.id));
-      })
-      .catch((error: Error) => toast.error(error.message));
-  }, []);
+    void reloadInstalled();
+  }, [reloadInstalled]);
+
+  useEffect(() => {
+    if (!installedData) return;
+    const detected = installedData.targets.filter(
+      (target) => target.exists && target.writable,
+    );
+    setTargets(detected);
+    if (!targetsInitialized.current) {
+      targetsInitialized.current = true;
+      setSelectedTargets(detected.map((target) => target.id));
+    }
+  }, [installedData]);
 
   useEffect(() => {
     setSelectedSkills((entry?.skills ?? []).map((skill) => skill.id));
@@ -327,7 +324,7 @@ export function PackagePage() {
       setUpdateReport(result);
       if (result.ok) toast.success(t('skills.updateDone'));
       else toast.error(t('skills.updateFailed'));
-      await refreshInstalled();
+      await reloadInstalled(true);
     } catch (error) {
       const message = (error as Error).message;
       if (/installation cancelled/i.test(message)) {
@@ -389,6 +386,7 @@ export function PackagePage() {
         }
       }
       toast.success(t('detail.installed'));
+      void reloadInstalled(true);
     } catch (error) {
       const message = (error as Error).message;
       if (/installation cancelled/i.test(message)) {
@@ -530,6 +528,7 @@ export function PackagePage() {
           : t('components.installed', { count: result.files.length }),
       );
       if (result.warnings.length > 0) toast.info(result.warnings[0]);
+      void reloadInstalled(true);
     } catch (error) {
       toast.error((error as Error).message);
     } finally {
@@ -554,6 +553,7 @@ export function PackagePage() {
       });
       setComponentsMessage(t('components.removed'));
       if (result?.warnings?.length) toast.info(result.warnings[0]);
+      void reloadInstalled(true);
     } catch (error) {
       toast.error((error as Error).message);
     } finally {

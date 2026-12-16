@@ -11,9 +11,14 @@ import type {
 } from '@shared/ipc';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Audit } from '../../../src/renderer/src/pages/Audit';
+import { resetInstalledStore } from '../../../src/renderer/src/installed-store';
 import { renderWithI18n } from './render';
+
+beforeEach(() => {
+  resetInstalledStore();
+});
 
 function finding(
   ruleId: string,

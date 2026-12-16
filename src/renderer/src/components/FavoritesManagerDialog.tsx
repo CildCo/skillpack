@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import type { InstalledOverview, RegistryTranslations } from '@shared/ipc';
+import type { RegistryTranslations } from '@shared/ipc';
 import {
   ChevronDown,
   ChevronUp,
@@ -10,9 +10,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { api } from '../api';
 import {
   addFavorite,
   moveFavorite,
@@ -22,6 +21,7 @@ import {
 } from '../favorites-store';
 import { favoriteDescription, installedSkillEntries } from '../favorites-utils';
 import { useI18n } from '../i18n';
+import { useInstalledData } from '../installed-store';
 import { loadRegistryTranslations } from '../translation-store';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
@@ -39,8 +39,13 @@ export function FavoritesManagerDialog({
 }) {
   const { locale, t } = useI18n();
   const favorites = useFavorites();
-  const [overview, setOverview] = useState<InstalledOverview | null>(null);
-  const [loading, setLoading] = useState(false);
+  const {
+    data: installedData,
+    loading,
+    error,
+    reload: reloadInstalled,
+  } = useInstalledData();
+  const overview = installedData?.overview ?? null;
   const [query, setQuery] = useState('');
   const [translations, setTranslations] =
     useState<RegistryTranslations>(EMPTY_TRANSLATIONS);
@@ -50,31 +55,11 @@ export function FavoritesManagerDialog({
   } | null>(null);
   const [savingNote, setSavingNote] = useState(false);
 
-  const load = useCallback(async () => {
-    if (
-      typeof window === 'undefined' ||
-      !window.skillpack ||
-      typeof api.listPackages !== 'function'
-    ) {
-      setOverview({ packages: [], localSkills: [] });
-      return;
-    }
-    setLoading(true);
-    try {
-      setOverview((await api.listPackages()) as InstalledOverview);
-    } catch (error) {
-      toast.error((error as Error).message);
-      setOverview({ packages: [], localSkills: [] });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
     if (!open) return;
     setQuery('');
     setEditing(null);
-    void load();
+    void reloadInstalled();
     if (
       locale === 'zh-CN' &&
       typeof window !== 'undefined' &&
@@ -82,7 +67,7 @@ export function FavoritesManagerDialog({
     ) {
       void loadRegistryTranslations().then(setTranslations);
     }
-  }, [open, locale, load]);
+  }, [open, locale, reloadInstalled]);
 
   const entries = useMemo(
     () => (overview ? installedSkillEntries(overview) : []),
@@ -215,8 +200,14 @@ export function FavoritesManagerDialog({
             />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
-            {loading || !overview ? (
+            {loading && !overview ? (
               <Skeleton className="h-24 w-full" />
+            ) : !overview ? (
+              <EmptyState
+                icon={Star}
+                title={t('favorites.noFavorites')}
+                description={error ?? t('favorites.managerDescription')}
+              />
             ) : entries.length === 0 ? (
               <EmptyState
                 icon={Star}

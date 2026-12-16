@@ -40,6 +40,7 @@ import { Skeleton } from '../components/Skeleton';
 import { useAuditAll } from '../hooks/useAuditAll';
 import { useConsumeQueryParam } from '../hooks/useConsumeQueryParam';
 import { countKey, formatDateTime, type MessageKey, useI18n } from '../i18n';
+import { useInstalledData } from '../installed-store';
 
 type RowStatus = 'unchecked' | 'clean' | 'findings' | 'error';
 
@@ -216,6 +217,14 @@ function capabilityItems(
 
 export function Audit() {
   const { locale, t } = useI18n();
+  const {
+    data: installedData,
+    error: installedError,
+    reload: reloadInstalled,
+  } = useInstalledData();
+  const overview = installedData?.overview ?? null;
+  const [configError, setConfigError] = useState<string | null>(null);
+  const error = installedError ?? configError;
   const [items, setItems] = useState<AuditItem[] | null>(null);
   const [rows, setRows] = useState<Record<string, AuditRow>>({});
   const [query, setQuery] = useState('');
@@ -228,7 +237,6 @@ export function Audit() {
   const [sessionAt, setSessionAt] = useState<string | null>(null);
   const [busyName, setBusyName] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [trusted, setTrusted] = useState<Record<string, string>>({});
   const [trusting, setTrusting] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewState | null>(null);
@@ -262,33 +270,36 @@ export function Audit() {
     onResult: applyResult,
   });
 
-  const load = useCallback(async () => {
-    setError(null);
+  const loadConfig = useCallback(async () => {
+    setConfigError(null);
     try {
-      const [overview, rawConfig] = await Promise.all([
-        api.listPackages() as Promise<InstalledOverview>,
+      const rawConfig =
         typeof api.getConfig === 'function'
-          ? Promise.resolve(api.getConfig()).catch(() => null)
-          : Promise.resolve(null),
-      ]);
-      setRows(seedRows(overview));
-      setItems(buildItems(overview));
-      setSelectedKey(null);
-      setOpenSkill(null);
-      setOpenFinding(null);
+          ? await Promise.resolve(api.getConfig()).catch(() => null)
+          : null;
       const config = rawConfig as AuditConfigShape | null;
       const trustMap = config?.content?.trusted;
       setTrusted(
         trustMap && typeof trustMap === 'object' ? { ...trustMap } : {},
       );
     } catch (nextError) {
-      setError((nextError as Error).message);
+      setConfigError((nextError as Error).message);
     }
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void reloadInstalled();
+    void loadConfig();
+  }, [reloadInstalled, loadConfig]);
+
+  useEffect(() => {
+    if (!overview) return;
+    setRows(seedRows(overview));
+    setItems(buildItems(overview));
+    setSelectedKey(null);
+    setOpenSkill(null);
+    setOpenFinding(null);
+  }, [overview]);
 
   useConsumeQueryParam(['all', 'severity', 'attention'], (value, name) => {
     if (
@@ -633,7 +644,13 @@ export function Audit() {
           title={t('common.loadFailed')}
           description={error}
           action={
-            <Button variant="secondary" onClick={() => void load()}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void reloadInstalled(true);
+                void loadConfig();
+              }}
+            >
               <RefreshCw size={16} aria-hidden="true" />
               {t('common.retry')}
             </Button>
