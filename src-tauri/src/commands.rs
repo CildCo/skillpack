@@ -26,7 +26,7 @@ use crate::operations::{
 use crate::process_lock::with_process_lock;
 use crate::progress::InstallProgress;
 use crate::registry_cache::{
-    check_index_update, clear_registry_index_cache, get_registry_status,
+    check_index_update, get_registry_status, invalidate_registry_cache,
     load_registry_translations_for, read_index_meta_for, read_registry_cache_for,
     refresh_registry, slim_registry_index,
 };
@@ -40,8 +40,8 @@ use crate::target_scanner::{discover_skill_dirs, DiscoverOptions};
 use crate::targets::{detect_targets, is_known_skills_dir};
 use crate::types::{
     SkillFilePreview,
-    AppInfo, AuditInstalledResult, InstalledOverview, InstalledSkill, RegistryTranslations,
-    SkillpackConfig, TargetStatus,
+    AppInfo, AuditInstalledResult, InstalledOverview, InstalledSkill, RegistryIndex,
+    RegistryTranslations, SkillpackConfig, TargetStatus,
 };
 use regex::Regex;
 use serde_json::{json, Value};
@@ -307,12 +307,10 @@ pub async fn skills_list_packages(state: State<'_, AppState>) -> AppResult<Insta
     logged(&state, "skills:listPackages", async {
         let config = load_config(&state.home).await?;
         let cache = read_registry_cache_for(&state.home, &config).await?;
-        let entries = cache
-            .index
-            .as_deref()
-            .map(|index| index.entries.clone())
-            .unwrap_or_default();
-        list_installed_packages(&state.home, &entries).await
+        match cache.index.as_deref() {
+            Some(index) => list_installed_packages(&state.home, &index.entries).await,
+            None => list_installed_packages(&state.home, &[]).await,
+        }
     })
     .await
 }
@@ -1247,16 +1245,11 @@ pub async fn registry_status(state: State<'_, AppState>) -> AppResult<Value> {
 }
 
 #[tauri::command]
-pub async fn registry_index(state: State<'_, AppState>) -> AppResult<Option<Value>> {
+pub async fn registry_index(state: State<'_, AppState>) -> AppResult<Option<RegistryIndex>> {
     logged(&state, "registry:index", async {
         let config = load_config(&state.home).await?;
         let cache = read_registry_cache_for(&state.home, &config).await?;
-        match cache.index {
-            Some(index) => serde_json::to_value(slim_registry_index(&index))
-                .map(Some)
-                .map_err(|error| error.into()),
-            None => Ok(None),
-        }
+        Ok(cache.index.as_deref().map(slim_registry_index))
     })
     .await
 }
@@ -1271,7 +1264,7 @@ pub async fn registry_translations(state: State<'_, AppState>) -> AppResult<Regi
 }
 
 #[tauri::command]
-pub async fn registry_refresh(state: State<'_, AppState>) -> AppResult<Value> {
+pub async fn registry_refresh(state: State<'_, AppState>) -> AppResult<RegistryIndex> {
     logged(&state, "registry:refresh", async {
         let config = load_config(&state.home).await?;
         let index = refresh_registry(&state.home, &config).await?;
@@ -1289,7 +1282,7 @@ pub async fn registry_refresh(state: State<'_, AppState>) -> AppResult<Value> {
             json!({ "entries": index.entries.len(), "mirror": mirror }),
             None,
         );
-        serde_json::to_value(slim_registry_index(&index)).map_err(|error| error.into())
+        Ok(slim_registry_index(&index))
     })
     .await
 }
@@ -1604,7 +1597,7 @@ pub async fn registry_clear_cache(state: State<'_, AppState>) -> AppResult<()> {
         let home = state.home.clone();
         let lock_home = home.clone();
         with_process_lock(&home, None, || async move {
-            clear_registry_index_cache();
+            invalidate_registry_cache(&lock_home);
             let _ =
                 fs::remove_dir_all(Path::new(&lock_home).join(".skillpack").join("registry")).await;
             let _ = fs::remove_dir_all(
