@@ -5,7 +5,10 @@ export interface SkillpackConfig {
   language?: AppLanguage;
   theme: 'system' | 'light' | 'dark';
   closeBehavior?: 'quit' | 'minimize' | 'tray';
-  content: { failOn: 'none' | 'review' };
+  content: {
+    failOn: 'none' | 'review';
+    trusted?: Record<string, string>;
+  };
   audit?: { failOn: 'none' | 'high' | 'medium' | 'low' };
   targets: Record<
     string,
@@ -32,12 +35,54 @@ export interface TargetStatus {
   id: string;
   name: string;
   skillsDir: string;
-  pathSource: TargetPathSource;
+  pathSource?: TargetPathSource;
   envVar?: string;
-  known: boolean;
+  known?: boolean;
   exists: boolean;
   writable: boolean;
   skillCount: number;
+}
+
+export interface AgentInstallation {
+  path: string;
+  realPath?: string;
+  version?: string;
+  runnable: boolean;
+  source: string;
+  isPathDefault: boolean;
+  error?: string;
+}
+
+export type AgentEnvironmentStatus =
+  | 'installed'
+  | 'installed-broken'
+  | 'directory'
+  | 'directory-only'
+  | 'not-installed';
+
+export interface AgentStatus extends TargetStatus {
+  pathSource: TargetPathSource;
+  known: boolean;
+  status: AgentEnvironmentStatus;
+  currentVersion?: string;
+  latestVersion?: string;
+  cliPath?: string;
+  cliRunnable: boolean;
+  cliError?: string;
+  installations: AgentInstallation[];
+  conflictReasons: string[];
+}
+
+export interface AgentProbeResult {
+  checkedAt: string;
+  agents: AgentStatus[];
+}
+
+export interface AgentLatestVersion {
+  id: string;
+  latestVersion?: string;
+  source: string;
+  error?: string;
 }
 
 export interface TargetCandidate {
@@ -270,7 +315,11 @@ export interface ContentFinding {
     | 'destructive'
     | 'obfuscation'
     | 'instruction'
-    | 'hidden';
+    | 'hidden'
+    | 'permissions'
+    | 'hooks'
+    | 'supply-chain'
+    | 'structure';
   attention: ContentAttention;
   confidence: ContentConfidence;
   file: string;
@@ -287,10 +336,31 @@ export interface ContentSummary {
   summary: { review: number; notice: number; info: number };
 }
 
+export interface SkillFilePreview {
+  text: string;
+  truncated: boolean;
+  size: number;
+}
+
+export interface ContentSkippedFile {
+  file: string;
+  reason: string;
+}
+
+export interface ContentCoverage {
+  filesTotal: number;
+  filesScanned: number;
+  filesSkipped: number;
+  skipped: ContentSkippedFile[];
+}
+
 export interface ContentProfile extends ContentSummary {
   findings: ContentFinding[];
   scannedAt: string;
   scannerVersion: number;
+  totalFindings?: number;
+  coverage?: ContentCoverage;
+  contentHash?: string;
 }
 
 export interface RegistryFile {

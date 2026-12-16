@@ -4,6 +4,10 @@ import { MemoryRouter } from 'react-router-dom';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Agents } from '../../../src/renderer/src/pages/Agents';
+import {
+  AGENT_PROBE_CACHE_TTL_MS,
+  resetAgentsSessionCache,
+} from '../../../src/renderer/src/pages/agentsSession';
 import { renderWithI18n } from './render';
 
 vi.mock('sonner', () => ({
@@ -15,8 +19,10 @@ vi.mock('sonner', () => ({
 }));
 
 beforeEach(() => {
+  resetAgentsSessionCache();
   vi.mocked(toast.success).mockClear();
   vi.mocked(toast.error).mockClear();
+  vi.mocked(toast.info).mockClear();
 });
 
 describe('Agents', () => {
@@ -90,6 +96,399 @@ describe('Agents', () => {
     );
   });
 
+  it('shows environment probe loading, versions, conflict details, and diagnosis feedback', async () => {
+    let resolveProbe: (value: unknown) => void = () => undefined;
+    let resolveLatest: (value: unknown) => void = () => undefined;
+    const initialProbe = new Promise((resolve) => {
+      resolveProbe = resolve;
+    });
+    const initialLatest = new Promise((resolve) => {
+      resolveLatest = resolve;
+    });
+    const probeResult = {
+      checkedAt: '2026-12-16T00:00:00Z',
+      agents: [
+        {
+          id: 'claude',
+          name: 'Claude Code',
+          skillsDir: '/h/.claude/skills',
+          pathSource: 'default',
+          known: true,
+          exists: true,
+          writable: true,
+          skillCount: 3,
+          status: 'installed',
+          currentVersion: '2.1.156',
+          cliPath: '/bin/claude',
+          cliRunnable: true,
+          installations: [
+            {
+              path: '/bin/claude',
+              version: '2.1.156',
+              runnable: true,
+              source: 'path',
+              isPathDefault: true,
+            },
+            {
+              path: '/npm/claude',
+              version: '2.1.150',
+              runnable: true,
+              source: 'npm',
+              isPathDefault: false,
+            },
+          ],
+          conflictReasons: ['version-mismatch'],
+        },
+        {
+          id: 'codex',
+          name: 'Codex',
+          skillsDir: '/h/.codex/skills',
+          pathSource: 'default',
+          known: true,
+          exists: false,
+          writable: false,
+          skillCount: 0,
+          status: 'not-installed',
+          cliRunnable: false,
+          installations: [],
+          conflictReasons: [],
+        },
+      ],
+    };
+    const agentsProbe = vi
+      .fn()
+      .mockReturnValueOnce(initialProbe)
+      .mockResolvedValue(probeResult);
+    const agentsLatestVersions = vi
+      .fn()
+      .mockReturnValueOnce(initialLatest)
+      .mockResolvedValue([
+        { id: 'claude', latestVersion: '2.1.160', source: 'npm' },
+        { id: 'codex', latestVersion: '1.0.0', source: 'npm' },
+      ]);
+    window.skillpack = {
+      agentsProbe,
+      agentsLatestVersions,
+      detect: vi.fn(),
+      openPath: vi.fn(),
+      getConfig: vi.fn().mockResolvedValue({
+        version: 1,
+        theme: 'system',
+        audit: { failOn: 'none' },
+        targets: {},
+      }),
+      setConfig: vi.fn(),
+      pickFolder: vi.fn(),
+      appInfo: vi.fn().mockResolvedValue({ homeOverride: false }),
+    } as never;
+    renderWithI18n(
+      <MemoryRouter>
+        <Agents />
+      </MemoryRouter>,
+      'zh-CN',
+    );
+    expect(
+      await screen.findByText('正在检测本机 Agent 环境…'),
+    ).toBeInTheDocument();
+    expect(agentsLatestVersions).toHaveBeenCalledWith({ force: false });
+
+    resolveProbe(probeResult);
+    expect(await screen.findByText('Claude Code')).toBeInTheDocument();
+    expect(screen.getAllByText('v2.1.156').length).toBeGreaterThan(0);
+    expect(screen.getByText('多处安装版本不一致')).toBeInTheDocument();
+    expect(screen.getByText('2 处安装')).toBeInTheDocument();
+    expect(screen.queryByText('/h/.codex/skills')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: '需要留意' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '未安装' })).toBeInTheDocument();
+    expect(screen.queryByText('/npm/claude')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '2 处安装' }));
+    expect(await screen.findByText('/npm/claude')).toBeInTheDocument();
+    expect(screen.getByText('/bin/claude')).toBeInTheDocument();
+
+    resolveLatest([
+      { id: 'claude', latestVersion: '2.1.160', source: 'npm' },
+      { id: 'codex', latestVersion: '1.0.0', source: 'npm' },
+    ]);
+    expect(await screen.findByText('v2.1.160')).toBeInTheDocument();
+    expect(screen.getByTitle('有新版本')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '诊断安装冲突' }));
+    await waitFor(() => expect(agentsProbe).toHaveBeenCalledTimes(2));
+    expect(toast.info).toHaveBeenCalledWith('1 个 Agent 需要留意');
+  });
+
+  it('does not mark an agent with an unknown current version as up to date', async () => {
+    const agentsLatestVersions = vi
+      .fn()
+      .mockResolvedValue([
+        { id: 'gemini', latestVersion: '0.74.0', source: 'npm' },
+      ]);
+    window.skillpack = {
+      agentsProbe: vi.fn().mockResolvedValue({
+        checkedAt: '2026-12-16T00:00:00Z',
+        agents: [
+          {
+            id: 'gemini',
+            name: 'Gemini CLI',
+            skillsDir: '/h/.gemini/skills',
+            pathSource: 'default',
+            known: true,
+            exists: true,
+            writable: true,
+            skillCount: 0,
+            status: 'installed-broken',
+            cliRunnable: false,
+            cliError: 'version check timed out',
+            installations: [
+              {
+                path: '/bin/gemini',
+                runnable: false,
+                source: 'path',
+                isPathDefault: true,
+                error: 'version check timed out',
+              },
+            ],
+            conflictReasons: [],
+          },
+        ],
+      }),
+      agentsLatestVersions,
+      detect: vi.fn(),
+      openPath: vi.fn(),
+      getConfig: vi.fn().mockResolvedValue({ targets: {} }),
+      setConfig: vi.fn(),
+      pickFolder: vi.fn(),
+      appInfo: vi.fn().mockResolvedValue({ homeOverride: false }),
+    } as never;
+    renderWithI18n(
+      <MemoryRouter>
+        <Agents />
+      </MemoryRouter>,
+      'zh-CN',
+    );
+    expect(await screen.findByText('Gemini CLI')).toBeInTheDocument();
+    expect(await screen.findByText('已找到，无法运行')).toBeInTheDocument();
+    await waitFor(() => expect(agentsLatestVersions).toHaveBeenCalled());
+    expect(screen.getByText('版本未知')).toBeInTheDocument();
+    expect(screen.queryByText('已是最新')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('已是最新')).not.toBeInTheDocument();
+  });
+
+  it('reuses cached environment and latest versions within the session', async () => {
+    const probeResult = {
+      checkedAt: '2026-12-16T00:00:00Z',
+      agents: [
+        {
+          id: 'claude',
+          name: 'Claude Code',
+          skillsDir: '/h/.claude/skills',
+          pathSource: 'default',
+          known: true,
+          exists: true,
+          writable: true,
+          skillCount: 0,
+          status: 'installed',
+          currentVersion: '2.1.156',
+          cliRunnable: true,
+          installations: [
+            {
+              path: '/bin/claude',
+              version: '2.1.156',
+              runnable: true,
+              source: 'path',
+              isPathDefault: true,
+            },
+          ],
+          conflictReasons: [],
+        },
+      ],
+    };
+    const agentsProbe = vi.fn().mockResolvedValue(probeResult);
+    const agentsLatestVersions = vi
+      .fn()
+      .mockResolvedValue([
+        { id: 'claude', latestVersion: '2.1.156', source: 'npm' },
+      ]);
+    window.skillpack = {
+      agentsProbe,
+      agentsLatestVersions,
+      detect: vi.fn(),
+      openPath: vi.fn(),
+      getConfig: vi.fn().mockResolvedValue({ targets: {} }),
+      setConfig: vi.fn(),
+      pickFolder: vi.fn(),
+      appInfo: vi.fn().mockResolvedValue({ homeOverride: false }),
+    } as never;
+    const first = renderWithI18n(
+      <MemoryRouter>
+        <Agents />
+      </MemoryRouter>,
+      'zh-CN',
+    );
+    expect(await screen.findByText('Claude Code')).toBeInTheDocument();
+    expect(await screen.findByTitle('已是最新')).toBeInTheDocument();
+    expect(agentsProbe).toHaveBeenCalledTimes(1);
+    expect(agentsLatestVersions).toHaveBeenCalledTimes(1);
+
+    first.unmount();
+    renderWithI18n(
+      <MemoryRouter>
+        <Agents />
+      </MemoryRouter>,
+      'zh-CN',
+    );
+    expect(await screen.findByText('Claude Code')).toBeInTheDocument();
+    expect(
+      screen.queryByText('正在检测本机 Agent 环境…'),
+    ).not.toBeInTheDocument();
+    expect(agentsProbe).toHaveBeenCalledTimes(1);
+    expect(agentsLatestVersions).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows cached results immediately and refreshes in the background when stale', async () => {
+    const nowSpy = vi.spyOn(Date, 'now');
+    let now = 1_700_000_000_000;
+    nowSpy.mockImplementation(() => now);
+    try {
+      const baseAgent = {
+        id: 'claude',
+        name: 'Claude Code',
+        skillsDir: '/h/.claude/skills',
+        pathSource: 'default',
+        known: true,
+        exists: true,
+        writable: true,
+        status: 'installed',
+        currentVersion: '2.1.156',
+        cliRunnable: true,
+        installations: [],
+        conflictReasons: [],
+      };
+      let resolveSecond: (value: unknown) => void = () => undefined;
+      const second = new Promise((resolve) => {
+        resolveSecond = resolve;
+      });
+      const agentsProbe = vi
+        .fn()
+        .mockResolvedValueOnce({
+          checkedAt: '2026-12-16T00:00:00Z',
+          agents: [{ ...baseAgent, skillCount: 1 }],
+        })
+        .mockReturnValueOnce(second);
+      window.skillpack = {
+        agentsProbe,
+        detect: vi.fn(),
+        openPath: vi.fn(),
+        getConfig: vi.fn().mockResolvedValue({ targets: {} }),
+        setConfig: vi.fn(),
+        pickFolder: vi.fn(),
+        appInfo: vi.fn().mockResolvedValue({ homeOverride: false }),
+      } as never;
+      const first = renderWithI18n(
+        <MemoryRouter>
+          <Agents />
+        </MemoryRouter>,
+        'zh-CN',
+      );
+      expect(await screen.findByText('Claude Code')).toBeInTheDocument();
+      expect(screen.getByText('1 个 skill')).toBeInTheDocument();
+      first.unmount();
+
+      now += AGENT_PROBE_CACHE_TTL_MS + 1000;
+      renderWithI18n(
+        <MemoryRouter>
+          <Agents />
+        </MemoryRouter>,
+        'zh-CN',
+      );
+      expect(await screen.findByText('Claude Code')).toBeInTheDocument();
+      expect(screen.getByText('1 个 skill')).toBeInTheDocument();
+      expect(
+        screen.queryByText('正在检测本机 Agent 环境…'),
+      ).not.toBeInTheDocument();
+      expect(agentsProbe).toHaveBeenCalledTimes(2);
+      expect(
+        await screen.findByRole('button', { name: '正在检测…' }),
+      ).toBeDisabled();
+
+      resolveSecond({
+        checkedAt: '2026-12-16T00:10:00Z',
+        agents: [{ ...baseAgent, skillCount: 2 }],
+      });
+      expect(await screen.findByText('2 个 skill')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: '刷新检测' }),
+        ).not.toBeDisabled(),
+      );
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('deduplicates overlapping probes when the page remounts quickly', async () => {
+    let resolveProbe: (value: unknown) => void = () => undefined;
+    const pending = new Promise((resolve) => {
+      resolveProbe = resolve;
+    });
+    const agentsProbe = vi.fn().mockReturnValue(pending);
+    window.skillpack = {
+      agentsProbe,
+      detect: vi.fn(),
+      openPath: vi.fn(),
+      getConfig: vi.fn().mockResolvedValue({ targets: {} }),
+      setConfig: vi.fn(),
+      pickFolder: vi.fn(),
+      appInfo: vi.fn().mockResolvedValue({ homeOverride: false }),
+    } as never;
+    const first = renderWithI18n(
+      <MemoryRouter>
+        <Agents />
+      </MemoryRouter>,
+      'zh-CN',
+    );
+    expect(
+      await screen.findByText('正在检测本机 Agent 环境…'),
+    ).toBeInTheDocument();
+    first.unmount();
+    renderWithI18n(
+      <MemoryRouter>
+        <Agents />
+      </MemoryRouter>,
+      'zh-CN',
+    );
+    expect(
+      await screen.findByText('正在检测本机 Agent 环境…'),
+    ).toBeInTheDocument();
+    expect(agentsProbe).toHaveBeenCalledTimes(1);
+
+    resolveProbe({
+      checkedAt: '2026-12-16T00:00:00Z',
+      agents: [
+        {
+          id: 'claude',
+          name: 'Claude Code',
+          skillsDir: '/h/.claude/skills',
+          pathSource: 'default',
+          known: true,
+          exists: true,
+          writable: true,
+          skillCount: 0,
+          status: 'installed',
+          currentVersion: '2.1.156',
+          cliRunnable: true,
+          installations: [],
+          conflictReasons: [],
+        },
+      ],
+    });
+    expect(await screen.findByText('Claude Code')).toBeInTheDocument();
+    expect(agentsProbe).toHaveBeenCalledTimes(1);
+  });
+
   it('removes a custom directory after confirmation', async () => {
     const setConfig = vi.fn().mockResolvedValue(undefined);
     window.skillpack = {
@@ -129,7 +528,10 @@ describe('Agents', () => {
       'en',
     );
     expect(await screen.findByText('My Tool')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More actions for My Tool' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
     const dialog = await screen.findByRole('dialog');
     expect(
       within(dialog).getByText('Remove custom directory?'),
@@ -291,7 +693,12 @@ describe('Agents', () => {
       </MemoryRouter>,
       'en',
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit path' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'More actions for Claude Code',
+      }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit path' }));
     fireEvent.change(screen.getByLabelText('Skills directory path'), {
       target: { value: 'D:/custom/skills' },
     });
@@ -306,8 +713,13 @@ describe('Agents', () => {
         }),
       ),
     );
-    await screen.findByText('Custom path');
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
+    expect((await screen.findAllByText('Custom path')).length).toBeGreaterThan(
+      0,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More actions for Claude Code' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Reset to default' }));
     await waitFor(() => {
       const last = setConfig.mock.calls.at(-1)?.[0] as {
         targets: Record<string, { skillsDir?: string }>;
@@ -342,7 +754,12 @@ describe('Agents', () => {
       </MemoryRouter>,
       'en',
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit path' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'More actions for Claude Code',
+      }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit path' }));
     fireEvent.change(screen.getByLabelText('Skills directory path'), {
       target: { value: 'relative/skills' },
     });

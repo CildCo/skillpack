@@ -77,6 +77,10 @@ const ContentFindingSchema = z.object({
     'obfuscation',
     'instruction',
     'hidden',
+    'permissions',
+    'hooks',
+    'supply-chain',
+    'structure',
   ]),
   attention: z.enum(['review', 'notice', 'info']),
   confidence: z.enum(['high', 'medium', 'low']),
@@ -98,10 +102,25 @@ const ContentSummarySchema = z.object({
   }),
 });
 
+const ContentSkippedFileSchema = z.object({
+  file: z.string().max(1024),
+  reason: z.string().max(64),
+});
+
+const ContentCoverageSchema = z.object({
+  filesTotal: z.number().int().nonnegative(),
+  filesScanned: z.number().int().nonnegative(),
+  filesSkipped: z.number().int().nonnegative(),
+  skipped: z.array(ContentSkippedFileSchema).max(20),
+});
+
 const ContentProfileSchema = ContentSummarySchema.extend({
   findings: z.array(ContentFindingSchema).max(20),
   scannedAt: z.string().min(1),
   scannerVersion: z.number().int().positive(),
+  totalFindings: z.number().int().nonnegative().optional(),
+  coverage: ContentCoverageSchema.optional(),
+  contentHash: z.string().max(256).optional(),
 });
 
 const ComponentsSchema = z.object({

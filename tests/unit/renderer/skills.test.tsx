@@ -226,7 +226,7 @@ function enterManage() {
 }
 
 describe('Skills (installed packages)', () => {
-  it('groups installed skills into packages and expands packages by default', async () => {
+  it('groups installed skills into packages collapsed by default', async () => {
     mockApi();
     renderSkills();
     expect(await screen.findByText('ponytail')).toBeInTheDocument();
@@ -234,20 +234,23 @@ describe('Skills (installed packages)', () => {
     expect(screen.getByText('Local skills (2)')).toBeInTheDocument();
     expect(screen.getByText('Installed 2 of 3 skills')).toBeInTheDocument();
     expect(
+      screen.queryByRole('button', { name: 'Copy pony-a: /pony-a' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Copy pony-b: /pony-b' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand ponytail' }));
+    expect(
       screen.getByRole('button', { name: 'Copy pony-a: /pony-a' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Copy pony-b: /pony-b' }),
     ).toBeInTheDocument();
-
     fireEvent.click(screen.getByRole('button', { name: 'Collapse ponytail' }));
     expect(
       screen.queryByRole('button', { name: 'Copy pony-a: /pony-a' }),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Expand ponytail' }));
-    expect(
-      screen.getByRole('button', { name: 'Copy pony-a: /pony-a' }),
-    ).toBeInTheDocument();
   });
 
   it('opens package details from the info button', async () => {
@@ -441,6 +444,12 @@ describe('Skills (installed packages)', () => {
     const dialogsAfter = screen.getAllByRole('dialog');
     const reportDialog = dialogsAfter[dialogsAfter.length - 1];
     expect(within(reportDialog).getByText('pony-a')).toBeInTheDocument();
+    expect(
+      within(reportDialog).getByText('Open sessions may need a refresh'),
+    ).toBeInTheDocument();
+    expect(
+      within(reportDialog).getByText(/\/reload-skills/),
+    ).toBeInTheDocument();
     await waitFor(() => expect(listPackages).toHaveBeenCalledTimes(2));
   });
 
@@ -645,6 +654,7 @@ describe('Skills (installed packages)', () => {
     expect(await screen.findByText('ponytail')).toBeInTheDocument();
     expect(await screen.findByText('小马包简介')).toBeInTheDocument();
     expect(screen.getByText('Local alpha description')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '展开 ponytail' }));
     expect(await screen.findByText('小马甲技能简介')).toBeInTheDocument();
     const toggle = screen.getByRole('button', { name: '英文原文' });
     expect(toggle.getAttribute('title')).toContain('机器翻译');
@@ -690,6 +700,7 @@ describe('Skills (installed packages)', () => {
     mockApi();
     renderSkills();
     await screen.findByText('ponytail');
+    fireEvent.click(screen.getByRole('button', { name: 'Expand ponytail' }));
     fireEvent.click(
       screen.getByRole('button', { name: 'Copy pony-a: /pony-a' }),
     );
@@ -757,6 +768,7 @@ describe('Skills (installed packages)', () => {
     mockApi();
     renderSkills();
     await screen.findByText('ponytail');
+    fireEvent.click(screen.getByRole('button', { name: 'Expand ponytail' }));
     const row = screen.getByRole('button', { name: 'Copy pony-a: /pony-a' });
     row.focus();
     fireEvent.keyDown(row, { key: 'Enter' });

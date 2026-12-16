@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { extractSkillFromArchive } from '../src/core/archive.js';
-import { auditSkill } from '../src/core/audit.js';
+import { checkContent } from '../src/core/content/scan.js';
 import { GitHubFetcher } from '../src/core/github-fetcher.js';
 import { readManifest } from '../src/core/manifest.js';
 
@@ -29,15 +29,15 @@ async function main(): Promise<void> {
   try {
     const skillDir = await extractSkillFromArchive(archive, dir, source.path);
     const manifest = await readManifest(skillDir);
-    const audit = await auditSkill(skillDir);
+    const content = await checkContent(skillDir);
     console.log(
       JSON.stringify(
-        { name: manifest.name, description: manifest.description, audit },
+        { name: manifest.name, description: manifest.description, content },
         null,
         2,
       ),
     );
-    if (audit.high > 0) process.exitCode = 1;
+    if (content.summary.review > 0) process.exitCode = 1;
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

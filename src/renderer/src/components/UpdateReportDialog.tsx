@@ -4,6 +4,7 @@ import { CheckCircle2, CircleAlert, X } from 'lucide-react';
 import { type MessageKey, useI18n } from '../i18n';
 import { Badge } from './Badge';
 import { Button } from './Button';
+import { ReloadReminder } from './ReloadReminder';
 
 function statusKey(status: UpdateSkillResult['status']): MessageKey {
   switch (status) {
@@ -22,12 +23,33 @@ export function UpdateReportDialog({
   open,
   reports,
   onClose,
+  targetNames,
 }: {
   open: boolean;
   reports: UpdatePackageResult[];
   onClose: () => void;
+  targetNames?: Record<string, string>;
 }) {
   const { t } = useI18n();
+  const updatedTargetIds = [
+    ...new Set(
+      reports.flatMap((report) =>
+        report.skills
+          .filter((skill) => skill.status === 'updated')
+          .flatMap((skill) =>
+            skill.targets
+              .filter((target) => target.ok)
+              .map((target) => target.targetId),
+          ),
+      ),
+    ),
+  ];
+  const componentsChanged = reports.some((report) =>
+    Boolean(report.components?.updated || report.components?.hooksUpdated),
+  );
+  const showReminder = reports.some(
+    (report) => report.updated > 0 || Boolean(report.components?.updated),
+  );
   return (
     <Dialog.Root
       open={open}
@@ -177,6 +199,14 @@ export function UpdateReportDialog({
               </div>
             ))}
           </div>
+          {showReminder && (
+            <ReloadReminder
+              className="mt-4"
+              targetIds={updatedTargetIds}
+              targetNames={targetNames}
+              includeHooks={componentsChanged}
+            />
+          )}
           <div className="mt-5 flex justify-end">
             <Button variant="primary" onClick={onClose}>
               {t('common.close')}

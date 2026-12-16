@@ -11,6 +11,7 @@ const ConfigSchema = z.object({
   content: z
     .object({
       failOn: z.enum(['none', 'review']).default('none'),
+      trusted: z.record(z.string(), z.string()).optional(),
     })
     .default({ failOn: 'none' }),
   audit: z
@@ -44,7 +45,7 @@ function normalizeConfig(config: SkillpackConfig): SkillpackConfig {
     config.audit.failOn !== 'none' &&
     config.content.failOn === 'none'
   ) {
-    config.content = { failOn: 'review' };
+    config.content = { ...config.content, failOn: 'review' };
   }
   return config;
 }

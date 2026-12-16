@@ -20,6 +20,7 @@ import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { PageHeader } from '../components/PageHeader';
+import { ReloadReminder } from '../components/ReloadReminder';
 import { countKey, type MessageKey, useI18n } from '../i18n';
 
 const RECENT_KEY = 'skillpack.recentSkillFolders';
@@ -220,10 +221,12 @@ export function AddSkill() {
     .filter((result) => !result.ok)
     .map((result) => result.targetId);
 
+  const installedResults = (results ?? []).filter(
+    (result) => result.ok && result.action !== 'skipped',
+  );
+
   const outcomeCounts = {
-    installed: (results ?? []).filter(
-      (result) => result.ok && result.action !== 'skipped',
-    ).length,
+    installed: installedResults.length,
     skipped: (results ?? []).filter(
       (result) => result.ok && result.action === 'skipped',
     ).length,
@@ -546,6 +549,15 @@ export function AddSkill() {
               );
             })}
           </ul>
+          {installedResults.length > 0 && (
+            <ReloadReminder
+              targetIds={installedResults.map((result) => result.targetId)}
+              targetNames={Object.fromEntries(
+                targets.map((target) => [target.id, target.name]),
+              )}
+              includeHooks={content?.level === 'hooks'}
+            />
+          )}
           <div className="flex flex-wrap gap-2">
             {failedTargets.length > 0 && (
               <AsyncButton

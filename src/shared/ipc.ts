@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import type {
+  AgentLatestVersion,
+  AgentProbeResult,
   ContentProfile,
   InstalledOverview,
+  SkillFilePreview,
   SkillpackConfig,
 } from '../core/types.js';
 
@@ -261,6 +264,10 @@ export interface AppInfo {
 
 export interface SkillpackApi {
   detect(): Promise<unknown>;
+  agentsProbe?(): Promise<AgentProbeResult>;
+  agentsLatestVersions?(payload?: {
+    force?: boolean;
+  }): Promise<AgentLatestVersion[]>;
   list(): Promise<unknown>;
   listPackages(): Promise<InstalledOverview>;
   inspect(sourcePath: string): Promise<unknown>;
@@ -279,6 +286,7 @@ export interface SkillpackApi {
   auditInstalled(payload: { name: string }): Promise<AuditInstalledResult>;
   openSource(payload: { name: string }): Promise<void>;
   revealFile(payload: { name: string; file: string }): Promise<void>;
+  readFile?(payload: { name: string; file: string }): Promise<SkillFilePreview>;
   copyText(payload: { text: string }): Promise<void>;
   doctor(): Promise<unknown>;
   pickFolder(): Promise<string | null>;
@@ -342,14 +350,22 @@ export interface SkillpackApi {
 }
 
 export type {
+  AgentEnvironmentStatus,
+  AgentInstallation,
+  AgentLatestVersion,
+  AgentProbeResult,
+  AgentStatus,
   AppLanguage,
   AuditFinding,
   AuditSummary,
   ContentAttention,
+  ContentCapabilities,
   ContentConfidence,
+  ContentCoverage,
   ContentFinding,
   ContentProfile,
   ContentScope,
+  ContentSkippedFile,
   ContentSummary,
   DiscoveryResult,
   IndexMeta,
@@ -363,6 +379,7 @@ export type {
   RegistryIndex,
   RegistryStatus,
   RegistryUpdateStatus,
+  SkillFilePreview,
   SkillpackConfig,
   SkillSource,
   TargetCandidate,

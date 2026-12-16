@@ -416,7 +416,7 @@ export function Skills() {
   const toggleExpanded = (id: string) =>
     setExpanded((current) => ({
       ...current,
-      [id]: !(current[id] ?? true),
+      [id]: !(current[id] ?? false),
     }));
 
   const openPackageDetail = (pkg: InstalledPackage) => {
@@ -1101,7 +1101,7 @@ export function Skills() {
                 })}
               </h2>
               {filtered.packages.map((pkg) => {
-                const isOpen = expanded[pkg.id] ?? true;
+                const isOpen = expanded[pkg.id] ?? false;
                 const key = packageKey(pkg.id);
                 const skillCountLabel =
                   pkg.totalSkills && pkg.totalSkills > pkg.skills.length
@@ -1410,6 +1410,9 @@ export function Skills() {
         open={Boolean(updateReport && updateReport.length > 0)}
         reports={updateReport ?? []}
         onClose={() => setUpdateReport(null)}
+        targetNames={Object.fromEntries(
+          targets.map((target) => [target.id, target.name]),
+        )}
       />
 
       <DetailPanel

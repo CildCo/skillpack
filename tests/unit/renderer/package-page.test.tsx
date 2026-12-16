@@ -364,6 +364,10 @@ describe('PackagePage', () => {
       await screen.findByText(/Source: GitHub files ·/),
     ).toBeInTheDocument();
     expect(screen.getByText(/2 attempts/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Open sessions may need a refresh'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/\/reload-skills/)).toBeInTheDocument();
   });
 
   it('shows a compact target summary and edits targets in a dialog', async () => {

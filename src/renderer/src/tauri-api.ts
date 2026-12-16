@@ -30,6 +30,9 @@ async function call<T>(command: string, payload?: unknown): Promise<T> {
 export function createTauriApi(): SkillpackApi {
   return {
     detect: () => call('targets_detect'),
+    agentsProbe: () => call('agents_probe'),
+    agentsLatestVersions: (payload) =>
+      call('agents_latest_versions', payload ?? { force: false }),
     list: () => call('skills_list'),
     listPackages: () => call('skills_list_packages'),
     inspect: (sourcePath: string) => call('skills_inspect', { sourcePath }),
@@ -41,6 +44,7 @@ export function createTauriApi(): SkillpackApi {
     auditInstalled: (payload) => call('skills_audit_installed', payload),
     openSource: (payload) => call('skills_open_source', payload),
     revealFile: (payload) => call('skills_reveal_file', payload),
+    readFile: (payload) => call('skills_read_file', payload),
     copyText: (payload) => call('system_copy_text', payload),
     doctor: () => call('system_doctor'),
     pickFolder: () => call('dialog_pick_folder'),

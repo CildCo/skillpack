@@ -2,6 +2,7 @@ import type {
   ContentAttention,
   ContentCapabilities,
   ContentConfidence,
+  ContentCoverage,
   ContentFinding,
   ContentLevel,
   ContentProfile,
@@ -55,10 +56,26 @@ export function mergeContentProfiles(
   const capabilities = emptyCapabilities();
   let level: ContentLevel = 'docs';
   const findings = new Map<string, ContentFinding>();
+  const coverage: ContentCoverage = {
+    filesTotal: 0,
+    filesScanned: 0,
+    filesSkipped: 0,
+    skipped: [],
+  };
+  const hashes: string[] = [];
 
   for (const profile of [...profiles, ...(extras ? [extras] : [])]) {
     mergeCapabilities(capabilities, profile.capabilities);
     if (LEVEL_RANK[profile.level] > LEVEL_RANK[level]) level = profile.level;
+    if (profile.coverage) {
+      coverage.filesTotal += profile.coverage.filesTotal;
+      coverage.filesScanned += profile.coverage.filesScanned;
+      coverage.filesSkipped += profile.coverage.filesSkipped;
+      for (const skipped of profile.coverage.skipped) {
+        if (coverage.skipped.length < 20) coverage.skipped.push(skipped);
+      }
+    }
+    if (profile.contentHash) hashes.push(profile.contentHash);
     for (const finding of profile.findings) {
       const key = `${finding.skillId ?? ''}:${finding.ruleId}:${finding.file}`;
       const existing = findings.get(key);
@@ -74,20 +91,20 @@ export function mergeContentProfiles(
   if (capabilities.hooks > 0) level = 'hooks';
   else if (capabilities.scripts > 0) level = 'scripts';
 
-  const sorted = [...findings.values()]
-    .sort((left, right) => {
-      const attention =
-        ATTENTION_RANK[left.attention] - ATTENTION_RANK[right.attention];
-      if (attention !== 0) return attention;
-      const confidence =
-        CONFIDENCE_RANK[left.confidence] - CONFIDENCE_RANK[right.confidence];
-      if (confidence !== 0) return confidence;
-      return left.file.localeCompare(right.file) || left.line - right.line;
-    })
-    .slice(0, limit);
+  const allSorted = [...findings.values()].sort((left, right) => {
+    const attention =
+      ATTENTION_RANK[left.attention] - ATTENTION_RANK[right.attention];
+    if (attention !== 0) return attention;
+    const confidence =
+      CONFIDENCE_RANK[left.confidence] - CONFIDENCE_RANK[right.confidence];
+    if (confidence !== 0) return confidence;
+    return left.file.localeCompare(right.file) || left.line - right.line;
+  });
+  const sorted = allSorted.slice(0, limit);
+  const totalFindings = allSorted.length;
 
   const summary = { review: 0, notice: 0, info: 0 };
-  for (const finding of sorted) summary[finding.attention] += 1;
+  for (const finding of allSorted) summary[finding.attention] += 1;
 
   return {
     level,
@@ -96,5 +113,8 @@ export function mergeContentProfiles(
     summary,
     scannedAt: new Date().toISOString(),
     scannerVersion: SCANNER_VERSION,
+    totalFindings,
+    coverage,
+    ...(hashes.length > 0 ? { contentHash: hashes.join(':') } : {}),
   };
 }

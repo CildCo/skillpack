@@ -1,5 +1,7 @@
 import type { ContentProfile } from '../core/types.js';
 
+export const CONTENT_SCANNER_VERSION = 2;
+
 export type ContentFailOn = 'none' | 'review';
 
 export function requiresContentConfirmation(
@@ -7,11 +9,17 @@ export function requiresContentConfirmation(
 ): boolean {
   if (!profile?.capabilities) return false;
   const capabilities = profile.capabilities;
+  const notableFinding = profile.findings.some(
+    (finding) =>
+      finding.attention === 'notice' &&
+      ['supply-chain', 'permissions', 'hooks'].includes(finding.category),
+  );
   return (
     profile.level === 'hooks' ||
     capabilities.credentialPaths ||
     (capabilities.network && (capabilities.env || capabilities.subprocess)) ||
-    profile.summary.review > 0
+    profile.summary.review > 0 ||
+    notableFinding
   );
 }
 

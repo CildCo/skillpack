@@ -1,3 +1,4 @@
+import { CONTENT_SCANNER_VERSION } from '@shared/content-policy';
 import type { ContentProfile } from '@shared/ipc';
 import { type MessageKey, useI18n } from '../i18n';
 import { Badge } from './Badge';
@@ -33,6 +34,12 @@ export function ContentProfileView({
 
   const limit = findingsLimit ?? content.findings.length;
   const visible = content.findings.slice(0, limit);
+  const totalFindings = content.totalFindings ?? content.findings.length;
+  const omitted = totalFindings - visible.length;
+  const coverage = content.coverage;
+  const oldResult =
+    content.scannerVersion > 0 &&
+    content.scannerVersion < CONTENT_SCANNER_VERSION;
 
   return (
     <div className="space-y-3">
@@ -51,7 +58,41 @@ export function ContentProfileView({
                 : t('content.summary.docs')}
           </p>
         )}
+        {oldResult && (
+          <span className="text-xs text-[var(--color-warning)]">
+            {t('content.oldResult')}
+          </span>
+        )}
       </div>
+
+      {coverage && coverage.filesTotal > 0 && (
+        <p
+          className="text-xs text-[var(--color-muted)]"
+          title={coverage.skipped
+            .map(
+              (item) =>
+                `${item.file} (${t(
+                  `content.skip.${item.reason}` as MessageKey,
+                )})`,
+            )
+            .join('\n')}
+        >
+          {t('content.coverage', {
+            scanned: coverage.filesScanned,
+            total: coverage.filesTotal,
+          })}
+          {coverage.filesSkipped > 0 && (
+            <>
+              {' · '}
+              <span className="text-[var(--color-warning)]">
+                {t('content.coverageSkipped', {
+                  count: coverage.filesSkipped,
+                })}
+              </span>
+            </>
+          )}
+        </p>
+      )}
 
       {capabilityItems.length > 0 && (
         <ul className="flex flex-wrap gap-2 text-xs">
@@ -82,6 +123,9 @@ export function ContentProfileView({
                     {t(`content.attention.${finding.attention}` as MessageKey)}
                   </Badge>
                   <span className="text-xs text-[var(--color-muted)]">
+                    {t(`content.category.${finding.category}` as MessageKey)}
+                  </span>
+                  <span className="text-xs text-[var(--color-muted)]">
                     {t(
                       `content.confidence.${finding.confidence}` as MessageKey,
                     )}
@@ -89,6 +133,13 @@ export function ContentProfileView({
                   <span className="font-medium">
                     {t(`content.rule.${finding.ruleId}.title` as MessageKey)}
                   </span>
+                  {finding.occurrences && finding.occurrences > 1 && (
+                    <span className="text-xs text-[var(--color-muted)]">
+                      {t('content.occurrences', {
+                        count: finding.occurrences,
+                      })}
+                    </span>
+                  )}
                   {skillName && (
                     <span className="text-xs text-[var(--color-muted)]">
                       {skillName}
@@ -96,7 +147,8 @@ export function ContentProfileView({
                   )}
                 </div>
                 <p className="mt-1 font-mono text-xs text-[var(--color-muted)]">
-                  {finding.file}:{finding.line}
+                  {finding.file}
+                  {finding.line > 0 ? `:${finding.line}` : ''}
                 </p>
                 <p className="mt-1 text-sm">
                   {t(`content.rule.${finding.ruleId}.message` as MessageKey)}
@@ -119,8 +171,10 @@ export function ContentProfileView({
         </p>
       )}
 
-      {content.findings.length > visible.length && (
-        <p className="text-xs text-[var(--color-muted)]">{t('content.more')}</p>
+      {omitted > 0 && (
+        <p className="text-xs text-[var(--color-muted)]">
+          {t('content.omitted', { count: omitted })}
+        </p>
       )}
       <p className="text-xs text-[var(--color-muted)]">
         {t('content.disclaimer')}

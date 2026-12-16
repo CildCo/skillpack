@@ -40,6 +40,7 @@ import {
   type InstallFailure,
   InstallFailureDialog,
 } from '../components/InstallFailureDialog';
+import { ReloadReminder } from '../components/ReloadReminder';
 import { TargetPickerDialog } from '../components/TargetPickerDialog';
 import { UpdateReportDialog } from '../components/UpdateReportDialog';
 import { VerificationBadge } from '../components/VerificationBadge';
@@ -994,6 +995,25 @@ export function PackagePage() {
                 </p>
               );
             })}
+            {results.some((result) => result.ok) && (
+              <ReloadReminder
+                className="mt-2 !text-sm"
+                targetIds={[
+                  ...new Set(
+                    results
+                      .filter((result) => result.ok)
+                      .map((result) => result.targetId),
+                  ),
+                ]}
+                targetNames={Object.fromEntries(
+                  targets.map((target) => [target.id, target.name]),
+                )}
+                includeHooks={
+                  content?.level === 'hooks' ||
+                  (entry.components?.hooks ?? 0) > 0
+                }
+              />
+            )}
           </section>
         )}
       </div>
@@ -1151,6 +1171,9 @@ export function PackagePage() {
         open={Boolean(updateReport)}
         reports={updateReport ? [updateReport] : []}
         onClose={() => setUpdateReport(null)}
+        targetNames={Object.fromEntries(
+          targets.map((target) => [target.id, target.name]),
+        )}
       />
       <ConfirmDialog
         open={hooksDialogOpen}

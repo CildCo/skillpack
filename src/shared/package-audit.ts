@@ -2,6 +2,7 @@ import type {
   ContentAttention,
   ContentCapabilities,
   ContentConfidence,
+  ContentCoverage,
   ContentFinding,
   ContentProfile,
   InstalledPackage,
@@ -64,6 +65,14 @@ export function aggregateContent(
   let scannedAt = '';
   let scannerVersion = 0;
   const findings: AggregatedFinding[] = [];
+  const coverage: ContentCoverage = {
+    filesTotal: 0,
+    filesScanned: 0,
+    filesSkipped: 0,
+    skipped: [],
+  };
+  let totalFindings = 0;
+  const hashes: string[] = [];
 
   for (const entry of present) {
     const { content } = entry;
@@ -81,6 +90,16 @@ export function aggregateContent(
     if (content.scannerVersion > scannerVersion) {
       scannerVersion = content.scannerVersion;
     }
+    totalFindings += content.totalFindings ?? content.findings.length;
+    if (content.coverage) {
+      coverage.filesTotal += content.coverage.filesTotal;
+      coverage.filesScanned += content.coverage.filesScanned;
+      coverage.filesSkipped += content.coverage.filesSkipped;
+      for (const skipped of content.coverage.skipped) {
+        if (coverage.skipped.length < 20) coverage.skipped.push(skipped);
+      }
+    }
+    if (content.contentHash) hashes.push(content.contentHash);
     for (const finding of content.findings) {
       findings.push({ ...finding, skill: entry.name });
     }
@@ -99,7 +118,11 @@ export function aggregateContent(
   );
 
   const summary = { review: 0, notice: 0, info: 0 };
-  for (const finding of findings) summary[finding.attention] += 1;
+  for (const entry of present) {
+    summary.review += entry.content.summary.review;
+    summary.notice += entry.content.summary.notice;
+    summary.info += entry.content.summary.info;
+  }
 
   return {
     level: level as ContentProfile['level'],
@@ -108,6 +131,9 @@ export function aggregateContent(
     summary,
     scannedAt,
     scannerVersion,
+    totalFindings,
+    coverage,
+    ...(hashes.length > 0 ? { contentHash: hashes.join(':') } : {}),
   };
 }
 

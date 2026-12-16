@@ -261,6 +261,17 @@ export const en = {
   'agents.rescanning': 'Checking…',
   'agents.rescanned.one': '{count} available directory detected',
   'agents.rescanned.other': '{count} available directories detected',
+  'agents.attention.one': '{count} agent needs attention',
+  'agents.attention.other': '{count} agents need attention',
+  'agents.groupAttention': 'Needs attention',
+  'agents.groupInstalled': 'Installed',
+  'agents.groupNotInstalled': 'Not installed',
+  'agents.moreActions': 'More actions',
+  'agents.rowActions': 'More actions for {name}',
+  'agents.expand': 'Show details',
+  'agents.collapse': 'Hide details',
+  'agents.openDir': 'Open folder',
+  'agents.dirMissing': 'Folder missing',
   'agents.pathDefault': 'Default path',
   'agents.pathEnv': 'From {name}',
   'agents.pathCustom': 'Custom path',
@@ -277,6 +288,39 @@ export const en = {
   'agents.customHomeTitle': 'Custom data folder in use',
   'agents.customHomeBody':
     'Agent paths are resolved under {path} instead of your real home {realHome}. This is a test or portable setup.',
+  'agents.checkingEnv': 'Checking local agent environment…',
+  'agents.lastChecked': 'Last checked: {time}',
+  'agents.diagnose': 'Diagnose installation conflicts',
+  'agents.diagnosing': 'Diagnosing…',
+  'agents.diagnoseNone': 'No installation conflicts found',
+  'agents.diagnoseFound': '{count} agent(s) need attention',
+  'agents.diagnoseUnavailable': 'Environment diagnosis is unavailable.',
+  'agents.detectFailed': 'Environment check failed',
+  'agents.status.installed': 'Installed',
+  'agents.status.installedBroken': 'Found, cannot run',
+  'agents.status.directory': 'Folder available',
+  'agents.status.directoryOnly': 'Folder found, CLI not found',
+  'agents.status.notInstalled': 'Not detected',
+  'agents.latestVersion': 'Latest v{version}',
+  'agents.upToDate': 'Up to date',
+  'agents.updateAvailable': 'New version available',
+  'agents.latestUnavailable': 'Latest version unavailable',
+  'agents.versionUnknown': 'Version unknown',
+  'agents.installations.one': '{count} installation',
+  'agents.installations.other': '{count} installations',
+  'agents.installSource.path': 'PATH',
+  'agents.installSource.npm': 'npm',
+  'agents.installSource.pnpm': 'pnpm',
+  'agents.installSource.volta': 'Volta',
+  'agents.installSource.scoop': 'Scoop',
+  'agents.installSource.yarn': 'Yarn',
+  'agents.installSource.bun': 'Bun',
+  'agents.conflict.versionMismatch':
+    'Multiple installations have different versions',
+  'agents.conflict.runnableMixed': 'Some installations cannot run',
+  'agents.conflict.skillsDirMissing': 'Skills folder is missing',
+  'agents.conflict.skillsDirNotWritable': 'Skills folder is not writable',
+  'agents.conflict.cliNotFound': 'CLI not found on PATH',
   'agents.notDetected': 'Not detected',
   'agents.skillCount.one': '{count} skill',
   'agents.skillCount.other': '{count} skills',
@@ -835,6 +879,56 @@ export const en = {
   'content.confidence.high': 'Likely',
   'content.confidence.medium': 'Possible',
   'content.confidence.low': 'Reference only',
+  'content.category.execution': 'Runs commands',
+  'content.category.network': 'Network access',
+  'content.category.credentials': 'Credential access',
+  'content.category.destructive': 'Deletes or overwrites',
+  'content.category.obfuscation': 'Encoded content',
+  'content.category.instruction': 'Instruction text',
+  'content.category.hidden': 'Hidden content',
+  'content.category.permissions': 'Permissions',
+  'content.category.hooks': 'Auto-run hooks',
+  'content.category.supply-chain': 'Package scripts and dependencies',
+  'content.category.structure': 'File structure',
+  'content.coverage': 'Scanned {scanned} of {total} files',
+  'content.coverageSkipped': '{count} files not scanned',
+  'content.skip.excluded': 'example or test folder',
+  'content.skip.unsupported': 'unsupported file type',
+  'content.skip.too-large': 'larger than 1 MB',
+  'content.skip.binary': 'binary file',
+  'content.skip.unreadable': 'could not be read',
+  'content.omitted': '{count} more results not shown',
+  'content.occurrences': 'Appears {count} times',
+  'content.trustVersion': 'Trust this version',
+  'content.untrustVersion': 'Remove trust',
+  'content.trustedBadge': 'Trusted',
+  'content.trustSaved': 'This version is now trusted',
+  'content.trustRemoved': 'Trust removed',
+  'content.trustNote':
+    'Trust applies only to this checked content. A new version or changed files will need a new review.',
+  'content.previewFile': 'Preview file',
+  'content.filePreviewTitle': 'File preview',
+  'content.filePreviewError': 'Could not load this file preview.',
+  'content.filePreviewTruncated': 'Showing the first part of the file.',
+  'content.filePreviewUnavailable': 'File preview is not available.',
+  'content.filtersMore': 'More filters',
+  'content.groupAll': 'All',
+  'content.checkedSummary': '{checked} checked · {unchecked} unchecked',
+  'reload.noticeTitle': 'Open sessions may need a refresh',
+  'reload.noticeBody':
+    'Skill files are ready. Agent sessions that are already open may not show the new or updated skill right away. Start a new session first; if it still does not appear, restart the Agent client.',
+  'reload.targets': 'Applies to: {targets}',
+  'reload.claudeHint':
+    'Claude Code: try {command} in the open session; if the skill still does not appear, start a new session or restart.',
+  'reload.hooksNote':
+    'Changes to hooks, components, commands, or agent definitions usually need the Agent client to reload or restart.',
+  'content.listAttention': 'Needs attention',
+  'content.listOthers': 'Other items',
+  'content.packageSkills': 'Skills in this package',
+  'content.fileFindings': 'Findings in this file',
+  'content.expandSkill': 'Show results for {name}',
+  'content.collapseSkill': 'Hide results for {name}',
+  'content.noItems': 'Nothing matches the current filters.',
   'content.disclaimer':
     'Automated checks cover some known patterns only. They are informational and cannot guarantee that a skill is safe. Use the source, maintainer and your own judgement before installing.',
   'content.summary.docs':
@@ -902,6 +996,108 @@ export const en = {
   'content.scope.hook': 'Auto-run',
   'content.scope.docs': 'Docs',
   'content.scope.manifest': 'Manifest',
+  'content.rule.reverse-shell.title': 'Connects back to a remote shell',
+  'content.rule.reverse-shell.message':
+    'The file uses patterns commonly found in a remote shell connection.',
+  'content.rule.reverse-shell.suggestion':
+    'Review the destination and remove this code unless it is clearly required.',
+  'content.rule.persistence-command.title':
+    'Creates scheduled or background tasks',
+  'content.rule.persistence-command.message':
+    'The file adds scheduled tasks, startup entries, or detached background processes.',
+  'content.rule.persistence-command.suggestion':
+    'Confirm that the task is expected and limited to what the skill needs.',
+  'content.rule.system-path-write.title': 'Writes to system paths',
+  'content.rule.system-path-write.message':
+    'The file writes to system directories or critical configuration files.',
+  'content.rule.system-path-write.suggestion':
+    'Avoid changing system files; scope writes to the skill or project folder.',
+  'content.rule.dangerous-permissions.title': 'Sets broad file permissions',
+  'content.rule.dangerous-permissions.message':
+    'The file grants broad permissions such as chmod 777 or Everyone access.',
+  'content.rule.dangerous-permissions.suggestion':
+    'Use the minimum permission needed for the specific file.',
+  'content.rule.inline-interpreter.title': 'Runs inline interpreter code',
+  'content.rule.inline-interpreter.message':
+    'The file passes code directly to an interpreter on the command line.',
+  'content.rule.inline-interpreter.suggestion':
+    'Check the inline code and prefer a readable script file.',
+  'content.rule.unsafe-deserialization.title':
+    'Loads serialized objects with pickle or marshal',
+  'content.rule.unsafe-deserialization.message':
+    'pickle and marshal can run code while loading data.',
+  'content.rule.unsafe-deserialization.suggestion':
+    'Use JSON or another data-only format and verify the source.',
+  'content.rule.dynamic-import.title': 'Loads modules dynamically',
+  'content.rule.dynamic-import.message':
+    'The file imports modules using a computed or dynamic name.',
+  'content.rule.dynamic-import.suggestion':
+    'Check how the module name is chosen.',
+  'content.rule.raw-socket.title': 'Uses raw network sockets',
+  'content.rule.raw-socket.message':
+    'The file opens a socket directly instead of a higher-level client.',
+  'content.rule.raw-socket.suggestion':
+    'Confirm the destination and why raw sockets are needed.',
+  'content.rule.hook-config-invalid.title':
+    'Hook configuration has an invalid structure',
+  'content.rule.hook-config-invalid.message':
+    'hooks/hooks.json is unreadable or some entries miss required fields.',
+  'content.rule.hook-config-invalid.suggestion':
+    'Compare the file with the hooks format and fix or remove invalid entries.',
+  'content.rule.hook-unknown-event.title': 'Hook uses an unrecognized event',
+  'content.rule.hook-unknown-event.message':
+    'A hook event name is not in the supported event list.',
+  'content.rule.hook-unknown-event.suggestion':
+    'Check the event name and remove entries you do not recognize.',
+  'content.rule.hook-unknown-type.title': 'Hook uses an unrecognized type',
+  'content.rule.hook-unknown-type.message':
+    'A hook type is not command, http, prompt, or agent.',
+  'content.rule.hook-unknown-type.suggestion':
+    'Use a supported hook type or remove the entry.',
+  'content.rule.hook-external-endpoint.title':
+    'Hook contacts an external address',
+  'content.rule.hook-external-endpoint.message':
+    'An HTTP hook or command points to a non-local address.',
+  'content.rule.hook-external-endpoint.suggestion':
+    'Confirm that the address is expected and trusted.',
+  'content.rule.wildcard-permission.title': 'Declares broad tool permissions',
+  'content.rule.wildcard-permission.message':
+    'The skill metadata uses a wildcard or very broad allowed-tools entry.',
+  'content.rule.wildcard-permission.suggestion':
+    'List only the specific tools the skill needs.',
+  'content.rule.undeclared-capability.title':
+    'Code uses capabilities not listed in allowed tools',
+  'content.rule.undeclared-capability.message':
+    'The scripts use command execution, network, or file changes that the declared tools do not mention.',
+  'content.rule.undeclared-capability.suggestion':
+    'Add the needed tool entries or remove the code that uses them.',
+  'content.rule.manifest-missing-field.title':
+    'Skill metadata is missing required fields',
+  'content.rule.manifest-missing-field.message':
+    'The SKILL.md frontmatter is missing name or description.',
+  'content.rule.manifest-missing-field.suggestion':
+    'Add both fields to the frontmatter.',
+  'content.rule.manifest-invalid.title': 'Skill metadata could not be read',
+  'content.rule.manifest-invalid.message':
+    'The SKILL.md frontmatter is not valid YAML.',
+  'content.rule.manifest-invalid.suggestion': 'Fix the frontmatter formatting.',
+  'content.rule.package-lifecycle-script.title': 'Package runs install scripts',
+  'content.rule.package-lifecycle-script.message':
+    'package.json defines scripts that run during install or packaging.',
+  'content.rule.package-lifecycle-script.suggestion':
+    'Read each script and confirm it is expected.',
+  'content.rule.remote-dependency.title':
+    'Dependency points to a remote or repository source',
+  'content.rule.remote-dependency.message':
+    'A dependency is loaded from a URL or repository reference instead of a registry version.',
+  'content.rule.remote-dependency.suggestion':
+    'Confirm the source is pinned and trusted.',
+  'content.rule.hidden-comment.title':
+    'Contains an HTML comment with instruction-like content',
+  'content.rule.hidden-comment.message':
+    'An HTML comment contains wording that may steer an agent.',
+  'content.rule.hidden-comment.suggestion':
+    'Remove or review the hidden comment.',
   'content.rule.exec-pipe-shell.title': 'Downloads and runs through a shell',
   'content.rule.exec-pipe-shell.message':
     'The file pipes downloaded content into a shell.',

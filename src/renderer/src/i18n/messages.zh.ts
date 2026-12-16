@@ -250,6 +250,17 @@ export const zh: Record<MessageKey, string> = {
   'agents.rescanning': '正在检测…',
   'agents.rescanned.one': '已刷新：检测到 {count} 个可用目录',
   'agents.rescanned.other': '已刷新：检测到 {count} 个可用目录',
+  'agents.attention.one': '{count} 个 Agent 需要留意',
+  'agents.attention.other': '{count} 个 Agent 需要留意',
+  'agents.groupAttention': '需要留意',
+  'agents.groupInstalled': '已安装',
+  'agents.groupNotInstalled': '未安装',
+  'agents.moreActions': '更多操作',
+  'agents.rowActions': '{name} 的更多操作',
+  'agents.expand': '展开详情',
+  'agents.collapse': '收起详情',
+  'agents.openDir': '打开目录',
+  'agents.dirMissing': '目录不存在',
   'agents.pathDefault': '默认路径',
   'agents.pathEnv': '来自 {name}',
   'agents.pathCustom': '自定义路径',
@@ -266,6 +277,38 @@ export const zh: Record<MessageKey, string> = {
   'agents.customHomeTitle': '正在使用自定义数据目录',
   'agents.customHomeBody':
     'Agent 路径解析到 {path}，而不是真实用户目录 {realHome}。这是测试或便携模式。',
+  'agents.checkingEnv': '正在检测本机 Agent 环境…',
+  'agents.lastChecked': '上次检测：{time}',
+  'agents.diagnose': '诊断安装冲突',
+  'agents.diagnosing': '正在诊断…',
+  'agents.diagnoseNone': '未发现安装冲突',
+  'agents.diagnoseFound': '{count} 个 Agent 需要留意',
+  'agents.diagnoseUnavailable': '当前版本暂不支持环境诊断。',
+  'agents.detectFailed': '环境检测失败',
+  'agents.status.installed': '已安装',
+  'agents.status.installedBroken': '已找到，无法运行',
+  'agents.status.directory': '目录可用',
+  'agents.status.directoryOnly': '发现目录，未发现命令行程序',
+  'agents.status.notInstalled': '未检测到',
+  'agents.latestVersion': '最新 v{version}',
+  'agents.upToDate': '已是最新',
+  'agents.updateAvailable': '有新版本',
+  'agents.latestUnavailable': '无法获取最新版本',
+  'agents.versionUnknown': '版本未知',
+  'agents.installations.one': '{count} 处安装',
+  'agents.installations.other': '{count} 处安装',
+  'agents.installSource.path': 'PATH',
+  'agents.installSource.npm': 'npm',
+  'agents.installSource.pnpm': 'pnpm',
+  'agents.installSource.volta': 'Volta',
+  'agents.installSource.scoop': 'Scoop',
+  'agents.installSource.yarn': 'Yarn',
+  'agents.installSource.bun': 'Bun',
+  'agents.conflict.versionMismatch': '多处安装版本不一致',
+  'agents.conflict.runnableMixed': '部分安装无法运行',
+  'agents.conflict.skillsDirMissing': '技能目录不存在',
+  'agents.conflict.skillsDirNotWritable': '技能目录不可写',
+  'agents.conflict.cliNotFound': 'PATH 中未找到命令行程序',
   'agents.notDetected': '未检测到',
   'agents.skillCount.one': '{count} 个 skill',
   'agents.skillCount.other': '{count} 个 skill',
@@ -788,6 +831,56 @@ export const zh: Record<MessageKey, string> = {
   'content.confidence.high': '较确定',
   'content.confidence.medium': '可能',
   'content.confidence.low': '仅供参考',
+  'content.category.execution': '执行命令',
+  'content.category.network': '联网访问',
+  'content.category.credentials': '凭据访问',
+  'content.category.destructive': '删除或覆盖',
+  'content.category.obfuscation': '编码内容',
+  'content.category.instruction': '指令内容',
+  'content.category.hidden': '隐藏内容',
+  'content.category.permissions': '权限声明',
+  'content.category.hooks': '自动执行配置',
+  'content.category.supply-chain': '安装脚本与依赖',
+  'content.category.structure': '文件结构',
+  'content.coverage': '已扫描 {scanned} / {total} 个文件',
+  'content.coverageSkipped': '{count} 个文件未扫描',
+  'content.skip.excluded': '示例或测试目录',
+  'content.skip.unsupported': '不支持的文件类型',
+  'content.skip.too-large': '超过 1 MB',
+  'content.skip.binary': '二进制文件',
+  'content.skip.unreadable': '无法读取',
+  'content.omitted': '另有 {count} 条结果未显示',
+  'content.occurrences': '出现 {count} 次',
+  'content.trustVersion': '信任此版本',
+  'content.untrustVersion': '取消信任',
+  'content.trustedBadge': '已信任',
+  'content.trustSaved': '已信任此版本',
+  'content.trustRemoved': '已取消信任',
+  'content.trustNote':
+    '信任只对本次检查的内容生效，更新或文件变化后需要重新确认。',
+  'content.previewFile': '预览文件',
+  'content.filePreviewTitle': '文件预览',
+  'content.filePreviewError': '无法加载文件预览。',
+  'content.filePreviewTruncated': '仅显示文件开头部分。',
+  'content.filePreviewUnavailable': '当前版本暂不支持文件预览。',
+  'content.filtersMore': '更多筛选',
+  'content.groupAll': '全部',
+  'content.checkedSummary': '已检查 {checked} · 未检查 {unchecked}',
+  'reload.noticeTitle': '已打开的会话可能需要刷新',
+  'reload.noticeBody':
+    '技能文件已准备好。已经打开的 Agent 会话可能不会立即出现新技能或更新：建议先新开会话；如果仍未出现，请重启对应的 Agent 客户端。',
+  'reload.targets': '适用于：{targets}',
+  'reload.claudeHint':
+    'Claude Code：可以在已打开的会话中尝试 {command}，仍未出现时请新开会话或重启。',
+  'reload.hooksNote':
+    'Hook、组件、命令或 Agent 定义发生改动时，通常需要重新加载或重启对应的 Agent 客户端。',
+  'content.listAttention': '需要留意',
+  'content.listOthers': '其他项目',
+  'content.packageSkills': '包内技能',
+  'content.fileFindings': '该文件中的结果',
+  'content.expandSkill': '展开 {name} 的结果',
+  'content.collapseSkill': '收起 {name} 的结果',
+  'content.noItems': '没有符合当前筛选的项目。',
   'content.disclaimer':
     '自动检查只能识别部分已知写法，仅供参考，不能保证技能完全安全。请结合来源、维护者和自己的判断决定是否安装。',
   'content.summary.docs':
@@ -853,6 +946,94 @@ export const zh: Record<MessageKey, string> = {
   'content.scope.hook': '自动执行',
   'content.scope.docs': '说明',
   'content.scope.manifest': '清单',
+  'content.rule.reverse-shell.title': '连接远程 shell',
+  'content.rule.reverse-shell.message': '文件包含常见的远程 shell 连接写法。',
+  'content.rule.reverse-shell.suggestion':
+    '确认连接目标，除非确实需要，否则移除这段代码。',
+  'content.rule.persistence-command.title': '创建计划任务或后台常驻项',
+  'content.rule.persistence-command.message':
+    '文件添加了计划任务、启动项或后台常驻进程。',
+  'content.rule.persistence-command.suggestion':
+    '确认该任务符合预期，并且只做技能需要的事情。',
+  'content.rule.system-path-write.title': '写入系统路径',
+  'content.rule.system-path-write.message': '文件写入系统目录或关键配置文件。',
+  'content.rule.system-path-write.suggestion':
+    '避免修改系统文件，把写入限制在技能或项目目录内。',
+  'content.rule.dangerous-permissions.title': '设置过宽的文件权限',
+  'content.rule.dangerous-permissions.message':
+    '文件设置了 chmod 777 或 Everyone 访问等过宽权限。',
+  'content.rule.dangerous-permissions.suggestion':
+    '只授予目标文件所需的最小权限。',
+  'content.rule.inline-interpreter.title': '直接执行内联解释器代码',
+  'content.rule.inline-interpreter.message':
+    '文件在命令行中直接把代码传给解释器。',
+  'content.rule.inline-interpreter.suggestion':
+    '检查内联代码，尽量改用可读的脚本文件。',
+  'content.rule.unsafe-deserialization.title':
+    '使用 pickle 或 marshal 加载序列化数据',
+  'content.rule.unsafe-deserialization.message':
+    'pickle 和 marshal 在加载数据时可能执行代码。',
+  'content.rule.unsafe-deserialization.suggestion':
+    '改用 JSON 等纯数据格式，并确认数据来源。',
+  'content.rule.dynamic-import.title': '动态加载模块',
+  'content.rule.dynamic-import.message': '文件使用计算得到或动态拼接的模块名。',
+  'content.rule.dynamic-import.suggestion': '确认模块名的来源。',
+  'content.rule.raw-socket.title': '使用原始网络套接字',
+  'content.rule.raw-socket.message': '文件直接打开套接字而不是使用高层客户端。',
+  'content.rule.raw-socket.suggestion':
+    '确认连接目标以及使用原始套接字的原因。',
+  'content.rule.hook-config-invalid.title': 'Hook 配置结构无法校验',
+  'content.rule.hook-config-invalid.message':
+    'hooks/hooks.json 无法读取，或部分条目缺少必填字段。',
+  'content.rule.hook-config-invalid.suggestion':
+    '对照 hooks 格式修正文件，或移除无效条目。',
+  'content.rule.hook-unknown-event.title': 'Hook 使用未识别的事件',
+  'content.rule.hook-unknown-event.message':
+    'Hook 事件名不在支持的事件列表中。',
+  'content.rule.hook-unknown-event.suggestion':
+    '检查事件名，移除不认识的条目。',
+  'content.rule.hook-unknown-type.title': 'Hook 使用未识别的类型',
+  'content.rule.hook-unknown-type.message':
+    'Hook 类型不是 command、http、prompt 或 agent。',
+  'content.rule.hook-unknown-type.suggestion':
+    '改用受支持的类型，或移除该条目。',
+  'content.rule.hook-external-endpoint.title': 'Hook 访问外部地址',
+  'content.rule.hook-external-endpoint.message':
+    'HTTP Hook 或命令指向非本机地址。',
+  'content.rule.hook-external-endpoint.suggestion': '确认该地址符合预期。',
+  'content.rule.wildcard-permission.title': '声明了过宽的工具权限',
+  'content.rule.wildcard-permission.message':
+    '技能元数据使用了通配符或很宽泛的 allowed-tools。',
+  'content.rule.wildcard-permission.suggestion':
+    '只列出技能实际需要的具体工具。',
+  'content.rule.undeclared-capability.title':
+    '代码使用了未在允许工具中声明的能力',
+  'content.rule.undeclared-capability.message':
+    '脚本使用了命令执行、联网或文件修改，但声明的工具没有提到这些能力。',
+  'content.rule.undeclared-capability.suggestion':
+    '补充所需的工具条目，或移除使用这些能力的代码。',
+  'content.rule.manifest-missing-field.title': '技能元数据缺少必填字段',
+  'content.rule.manifest-missing-field.message':
+    'SKILL.md 的 frontmatter 缺少 name 或 description。',
+  'content.rule.manifest-missing-field.suggestion':
+    '在 frontmatter 中补齐这两个字段。',
+  'content.rule.manifest-invalid.title': '技能元数据无法解析',
+  'content.rule.manifest-invalid.message':
+    'SKILL.md 的 frontmatter 不是有效的 YAML。',
+  'content.rule.manifest-invalid.suggestion': '修正 frontmatter 的格式。',
+  'content.rule.package-lifecycle-script.title': '安装包包含安装阶段脚本',
+  'content.rule.package-lifecycle-script.message':
+    'package.json 定义了安装或打包过程中运行的脚本。',
+  'content.rule.package-lifecycle-script.suggestion':
+    '逐条阅读脚本，确认符合预期。',
+  'content.rule.remote-dependency.title': '依赖指向远程或仓库地址',
+  'content.rule.remote-dependency.message':
+    '某个依赖从 URL 或仓库引用加载，而不是固定的包版本。',
+  'content.rule.remote-dependency.suggestion': '确认来源已经固定并符合预期。',
+  'content.rule.hidden-comment.title': '包含带有指令性内容的 HTML 注释',
+  'content.rule.hidden-comment.message':
+    'HTML 注释中包含可能影响 Agent 的措辞。',
+  'content.rule.hidden-comment.suggestion': '移除或检查这段隐藏注释。',
   'content.rule.exec-pipe-shell.title': '下载内容并交给 shell 执行',
   'content.rule.exec-pipe-shell.message':
     '文件把下载到的内容直接交给 shell 执行。',

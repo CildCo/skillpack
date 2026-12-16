@@ -293,6 +293,8 @@ describe('Favorites page', () => {
       </MemoryRouter>,
       'en',
     );
+    expect(await screen.findByText('Package One')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Package One' }));
     expect(await screen.findByText('alpha')).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole('button', { name: 'Add alpha to favorites' }),

@@ -342,4 +342,21 @@ describe('AddSkill', () => {
       await screen.findByText('0 installed · 1 skipped · 0 failed'),
     ).toBeInTheDocument();
   });
+
+  it('reminds users to refresh open sessions after installing', async () => {
+    mockApi({
+      add: vi.fn().mockResolvedValue([
+        { targetId: 'claude', ok: true, action: 'installed', message: 'ok' },
+        { targetId: 'codex', ok: true, action: 'installed', message: 'ok' },
+      ]),
+    });
+    renderAddSkill();
+    await openReview();
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    expect(
+      await screen.findByText('Open sessions may need a refresh'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Claude Code, Codex/)).toBeInTheDocument();
+    expect(screen.getByText(/\/reload-skills/)).toBeInTheDocument();
+  });
 });
