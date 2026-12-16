@@ -38,7 +38,15 @@ import {
   type MessageKey,
   useI18n,
 } from '../i18n';
-import { loadRegistryIndex, setRegistryIndex } from '../registry-store';
+import { invalidateInstalledData } from '../installed-store';
+import {
+  clearRegistryStatus,
+  getCachedRegistryStatus,
+  loadRegistryIndex,
+  loadRegistryStatus,
+  setRegistryIndex,
+  setRegistryStatus,
+} from '../registry-store';
 import {
   clearRegistryTranslations,
   loadRegistryTranslations,
@@ -70,7 +78,9 @@ function shouldCheck(
 export function Discover() {
   const { locale, t } = useI18n();
   const navigate = useNavigate();
-  const [status, setStatus] = useState<RegistryStatus | null>(null);
+  const [status, setStatus] = useState<RegistryStatus | null>(() =>
+    getCachedRegistryStatus(),
+  );
   const [index, setIndex] = useState<RegistryIndex | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -96,7 +106,7 @@ export function Discover() {
   useEffect(() => {
     Promise.all([
       api.getConfig(),
-      api.registryStatus(),
+      loadRegistryStatus(),
       loadRegistryIndex(),
       typeof api.registryMeta === 'function'
         ? api.registryMeta()
@@ -117,7 +127,10 @@ export function Discover() {
             setChecking(true);
             void api
               .registryCheckUpdate()
-              .then((next) => setUpdate(next as RegistryUpdateStatus))
+              .then((next) => {
+                clearRegistryStatus();
+                setUpdate(next as RegistryUpdateStatus);
+              })
               .catch(() => setUpdateError(true))
               .finally(() => setChecking(false));
           } else if (statusResult.updateAvailable) {
@@ -153,6 +166,7 @@ export function Discover() {
       const next = (await api.registryRefresh()) as RegistryIndex;
       setIndex(next);
       setRegistryIndex(next);
+      invalidateInstalledData();
       if (locale === 'zh-CN') {
         clearRegistryTranslations();
         void loadRegistryTranslations().then(setTranslations);
@@ -161,16 +175,16 @@ export function Discover() {
       if (typeof api.registryMeta === 'function') {
         setMeta((await api.registryMeta()) as IndexMeta | null);
       }
-      setStatus((current) =>
-        current
-          ? {
-              ...current,
-              fetchedAt: next.generatedAt,
-              entryCount: next.entries.length,
-              fromCache: true,
-            }
-          : current,
-      );
+      if (status) {
+        const nextStatus: RegistryStatus = {
+          ...status,
+          fetchedAt: next.generatedAt,
+          entryCount: next.entries.length,
+          fromCache: true,
+        };
+        setRegistryStatus(nextStatus);
+        setStatus(nextStatus);
+      }
       toast.success(
         t(countKey('discover.updatedCount', locale, next.entries.length), {
           count: next.entries.length,

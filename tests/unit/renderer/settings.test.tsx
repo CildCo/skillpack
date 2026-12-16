@@ -3,6 +3,12 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsDialog } from '../../../src/renderer/src/pages/Settings';
+import { resetInstalledStore } from '../../../src/renderer/src/installed-store';
+import {
+  clearRegistryIndex,
+  clearRegistryStatus,
+} from '../../../src/renderer/src/registry-store';
+import { clearRegistryTranslations } from '../../../src/renderer/src/translation-store';
 import { renderWithI18n } from './render';
 
 function config(overrides: Record<string, unknown> = {}) {
@@ -70,6 +76,10 @@ function renderSettings(locale: 'en' | 'zh-CN' = 'en') {
 describe('Settings', () => {
   beforeEach(() => {
     localStorage.clear();
+    clearRegistryIndex();
+    clearRegistryStatus();
+    clearRegistryTranslations();
+    resetInstalledStore();
   });
 
   it('saves the theme and content check policy', async () => {

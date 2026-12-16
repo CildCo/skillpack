@@ -5,6 +5,13 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { api } from '../api';
 import { useI18n } from '../i18n';
+import { invalidateInstalledData } from '../installed-store';
+import {
+  clearRegistryIndex,
+  clearRegistryStatus,
+  loadRegistryStatus,
+} from '../registry-store';
+import { clearRegistryTranslations } from '../translation-store';
 
 interface Command {
   id: string;
@@ -34,8 +41,7 @@ export function CommandPalette({
     if (!open) return;
     setQuery('');
     setActive(0);
-    api
-      .registryStatus()
+    void loadRegistryStatus()
       .then((status) =>
         setRegistryConfigured(
           (status as { configured?: boolean } | null)?.configured ?? null,
@@ -75,6 +81,10 @@ export function CommandPalette({
         run: async () => {
           try {
             await api.registryRefresh();
+            clearRegistryIndex();
+            clearRegistryStatus();
+            clearRegistryTranslations();
+            invalidateInstalledData();
             toast.success(t('command.refreshDone'));
           } catch (error) {
             toast.error((error as Error).message);

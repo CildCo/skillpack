@@ -3,7 +3,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Discover } from '../../../src/renderer/src/pages/Discover';
-import { clearRegistryIndex } from '../../../src/renderer/src/registry-store';
+import {
+  clearRegistryIndex,
+  clearRegistryStatus,
+} from '../../../src/renderer/src/registry-store';
 import { clearRegistryTranslations } from '../../../src/renderer/src/translation-store';
 import { renderWithI18n } from './render';
 
@@ -32,6 +35,7 @@ const entry = {
 
 beforeEach(() => {
   clearRegistryIndex();
+  clearRegistryStatus();
   clearRegistryTranslations();
 });
 

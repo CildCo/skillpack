@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandPalette } from '../../../src/renderer/src/components/CommandPalette';
+import { clearRegistryStatus } from '../../../src/renderer/src/registry-store';
 import { renderWithI18n } from './render';
+
+beforeEach(() => {
+  clearRegistryStatus();
+});
 
 function LocationProbe() {
   const location = useLocation();

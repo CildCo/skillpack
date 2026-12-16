@@ -45,7 +45,14 @@ import { SettingsRow } from '../components/SettingsRow';
 import { SettingsGroup, SettingsSection } from '../components/SettingsSection';
 import { countKey, formatDateTime, type MessageKey, useI18n } from '../i18n';
 import { applyTheme } from '../lib/theme';
-import { clearRegistryIndex } from '../registry-store';
+import { invalidateInstalledData } from '../installed-store';
+import {
+  clearRegistryIndex,
+  clearRegistryStatus,
+  loadRegistryStatus,
+} from '../registry-store';
+import { clearRegistryTranslations } from '../translation-store';
+import { resetAgentsSessionCache } from './agentsSession';
 
 const SECTIONS = ['general', 'registry', 'data', 'about'] as const;
 type SectionId = (typeof SECTIONS)[number];
@@ -117,10 +124,10 @@ export function SettingsPanel() {
     setRepoUrl(next.registry?.repoUrl ?? '');
     setMetaUrl(next.registry?.metaUrl ?? '');
     const [nextStatus, nextInfo] = await Promise.all([
-      api.registryStatus().catch(() => null),
+      loadRegistryStatus().catch(() => null),
       api.appInfo().catch(() => null),
     ]);
-    setStatus(nextStatus as RegistryStatus | null);
+    setStatus(nextStatus);
     setAppInfo(nextInfo as AppInfo | null);
   }, []);
 
@@ -139,6 +146,17 @@ export function SettingsPanel() {
     setConfig(next);
     try {
       await api.setConfig(next);
+      if ('registry' in patch && patch.registry !== undefined) {
+        clearRegistryIndex();
+        clearRegistryStatus();
+        clearRegistryTranslations();
+        void loadRegistryStatus()
+          .then((nextStatus) => setStatus(nextStatus))
+          .catch(() => undefined);
+      }
+      if ('targets' in patch && patch.targets !== undefined) {
+        invalidateInstalledData();
+      }
       applyTheme(next.theme);
       toast.success(t('settings.saved'));
     } catch (error) {
@@ -168,7 +186,7 @@ export function SettingsPanel() {
     setChecking(true);
     try {
       const result = (await api.registryCheckUpdate()) as RegistryUpdateStatus;
-      setStatus((await api.registryStatus()) as RegistryStatus);
+      setStatus(await loadRegistryStatus({ force: true }));
       if (result.error) toast.error(result.error);
       else if (result.available) {
         toast.success(
@@ -194,9 +212,18 @@ export function SettingsPanel() {
     applyTheme(next.theme);
   };
 
+  const clearCachesAfterConfigChange = () => {
+    clearRegistryIndex();
+    clearRegistryStatus();
+    clearRegistryTranslations();
+    invalidateInstalledData();
+    resetAgentsSessionCache();
+  };
+
   const reset = async () => {
     try {
       const next = (await api.resetConfig()) as SkillpackConfig;
+      clearCachesAfterConfigChange();
       applyImported(next);
       await load();
       toast.success(t('settings.resetDone'));
@@ -279,6 +306,7 @@ export function SettingsPanel() {
     try {
       const next = await api.importConfig();
       if (next) {
+        clearCachesAfterConfigChange();
         applyImported(next);
         await load();
         toast.success(t('settings.importDone'));
@@ -795,6 +823,8 @@ export function SettingsPanel() {
                           .registryClearCache()
                           .then(() => {
                             clearRegistryIndex();
+                            clearRegistryStatus();
+                            clearRegistryTranslations();
                             toast.success(t('settings.cacheCleared'));
                           })
                           .catch((error: Error) => toast.error(error.message));
