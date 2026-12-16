@@ -27,3 +27,7 @@
 ## Hook
 
 包内的 hooks 只会安装到 Claude Code，且需要用户明确选择。移除包或更新组件时，hook 会按同一流程移除或更新；如果 Claude 设置文件无法读取，应用会报告失败，而不会默认认为清理成功。
+
+## Agent 检测与刷新
+
+Agent 命令行版本按可执行文件指纹（路径、大小、修改时间）缓存在 `~/.skillpack/cache/agents-probe.json`。打开 Agents 页会立即显示缓存快照，并在后台检查有变化或过期的项，结果通过 `agents-updated` 事件更新界面。手动刷新会强制重新探测本地 CLI；最新版本查询结果缓存在 `~/.skillpack/cache/agents-latest.json`，有效期六小时。探测失败会按 30 秒、1 分钟、5 分钟、30 分钟退避重试。清理注册表缓存不会删除这两个文件。

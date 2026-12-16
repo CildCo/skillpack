@@ -93,13 +93,22 @@ async fn logged<T, F>(state: &AppState, channel: &str, fut: F) -> AppResult<T>
 where
     F: Future<Output = AppResult<T>>,
 {
+    let started = std::time::Instant::now();
     let result = fut.await;
+    let elapsed_ms = started.elapsed().as_millis();
     if let Err(error) = &result {
         state.logger.log(
             "error",
             "ipc.error",
-            json!({ "channel": channel }),
+            json!({ "channel": channel, "durationMs": elapsed_ms }),
             Some(&error.message),
+        );
+    } else if elapsed_ms >= 200 {
+        state.logger.log(
+            "info",
+            "ipc.slow",
+            json!({ "channel": channel, "durationMs": elapsed_ms }),
+            None,
         );
     }
     result
@@ -1801,5 +1810,42 @@ fn open_external_os(url: &str) -> AppResult<()> {
             .spawn()
             .map_err(|error| AppError::environment(error.to_string()))?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logger::Logger;
+    use std::time::Duration;
+
+    #[tokio::test]
+    async fn logged_records_slow_calls() {
+        let home = std::env::temp_dir().join(format!(
+            "skillpack-commands-test-{}",
+            crate::util::random_suffix()
+        ));
+        std::fs::create_dir_all(home.join(".skillpack")).unwrap();
+        let home_string = home.to_string_lossy().to_string();
+        let logger = Logger::new(&home_string);
+        let state = AppState {
+            home: home_string.clone(),
+            real_home: home_string.clone(),
+            home_override: true,
+            logger: logger.clone(),
+            version: "test".to_string(),
+            install_cancels: Mutex::new(HashMap::new()),
+            agent_probe: crate::agent_probe::AgentProbeService::new(&home_string, logger.clone()),
+        };
+        let result = logged(&state, "test:slow", async {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            Ok::<(), AppError>(())
+        })
+        .await;
+        assert!(result.is_ok());
+        let raw = std::fs::read_to_string(&logger.file).unwrap();
+        assert!(raw.contains("\"event\":\"ipc.slow\""));
+        assert!(raw.contains("\"channel\":\"test:slow\""));
+        let _ = std::fs::remove_dir_all(home);
     }
 }

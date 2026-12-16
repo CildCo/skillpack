@@ -27,3 +27,7 @@ When `SKILLPACK_HOME` points outside the real user home, the Agents page shows a
 ## Native hooks
 
 Package hooks are only installed for Claude Code and only when explicitly selected. Removing a package or updating its components keeps hooks removed or updated through the same flow. If Claude settings cannot be read, the app reports the failure instead of assuming cleanup succeeded.
+
+## Agent detection and refresh
+
+Agent interpreter versions are cached per executable fingerprint (path, size, modification time) in `~/.skillpack/cache/agents-probe.json`. Opening the Agents page renders the cached snapshot immediately and checks changed or stale entries in the background; results arrive through an `agents-updated` event. A manual refresh forces a fresh local probe, while latest version lookups are cached for six hours in `~/.skillpack/cache/agents-latest.json`. Failed version checks retry with backoff (30s, 1m, 5m, 30m). Clearing the registry cache does not remove these files.
