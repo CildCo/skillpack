@@ -320,9 +320,7 @@ export interface SkillpackApi {
   onInstallProgress?(
     callback: (event: InstallProgressEvent) => void,
   ): () => void;
-  onAgentsUpdated?(
-    callback: (result: AgentProbeResult) => void,
-  ): () => void;
+  onAgentsUpdated?(callback: (result: AgentProbeResult) => void): () => void;
   verifySkill(payload: VerifySkillPayload): Promise<HostVerifyResult>;
   registrySkillContent(
     payload: SkillContentPayload,

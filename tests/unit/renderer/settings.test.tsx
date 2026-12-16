@@ -2,8 +2,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SettingsDialog } from '../../../src/renderer/src/pages/Settings';
 import { resetInstalledStore } from '../../../src/renderer/src/installed-store';
+import { SettingsDialog } from '../../../src/renderer/src/pages/Settings';
 import {
   clearRegistryIndex,
   clearRegistryStatus,

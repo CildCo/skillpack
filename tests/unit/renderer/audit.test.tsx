@@ -12,8 +12,8 @@ import type {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Audit } from '../../../src/renderer/src/pages/Audit';
 import { resetInstalledStore } from '../../../src/renderer/src/installed-store';
+import { Audit } from '../../../src/renderer/src/pages/Audit';
 import { renderWithI18n } from './render';
 
 beforeEach(() => {

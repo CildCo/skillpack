@@ -4,7 +4,6 @@ import type {
   ComponentPreview,
   ComponentStatus,
   HostVerifyResult,
-  InstalledOverview,
   InstalledPackage,
   InstallProgressEvent,
   InstallResult,
@@ -26,7 +25,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { api } from '../api';
@@ -139,10 +138,7 @@ export function PackagePage() {
   const [updateReport, setUpdateReport] = useState<UpdatePackageResult | null>(
     null,
   );
-  const {
-    data: installedData,
-    reload: reloadInstalled,
-  } = useInstalledData();
+  const { data: installedData, reload: reloadInstalled } = useInstalledData();
   const targetsInitialized = useRef(false);
 
   const entry: RegistryEntry | null =
@@ -157,8 +153,7 @@ export function PackagePage() {
     : 0;
   const risky = entry?.tier === 'community' || entry?.license === 'unknown';
   const installedPackage: InstalledPackage | null = useMemo(
-    () =>
-      installedData?.overview.packages.find((pkg) => pkg.id === id) ?? null,
+    () => installedData?.overview.packages.find((pkg) => pkg.id === id) ?? null,
     [installedData, id],
   );
 

@@ -44,8 +44,8 @@ import { SearchField } from '../components/SearchField';
 import { SettingsRow } from '../components/SettingsRow';
 import { SettingsGroup, SettingsSection } from '../components/SettingsSection';
 import { countKey, formatDateTime, type MessageKey, useI18n } from '../i18n';
-import { applyTheme } from '../lib/theme';
 import { invalidateInstalledData } from '../installed-store';
+import { applyTheme } from '../lib/theme';
 import {
   clearRegistryIndex,
   clearRegistryStatus,

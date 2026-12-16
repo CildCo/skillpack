@@ -144,9 +144,6 @@ export function useInstalledData(): InstalledStoreState & {
       listeners.delete(listener);
     };
   }, []);
-  const reload = useCallback(
-    (force = false) => reloadInstalledData(force),
-    [],
-  );
+  const reload = useCallback((force = false) => reloadInstalledData(force), []);
   return { ...state, reload };
 }

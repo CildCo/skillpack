@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type {
-  RegistryIndex,
-  RegistryStatus,
-} from '../../../src/core/types.js';
+import type { RegistryIndex, RegistryStatus } from '../../../src/core/types.js';
 import {
   clearRegistryIndex,
   clearRegistryStatus,

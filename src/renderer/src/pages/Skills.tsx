@@ -7,17 +7,14 @@ import { invocationOptions } from '@shared/invocation';
 import type {
   AuditInstalledResult,
   ContentProfile,
-  InstalledOverview,
   InstalledPackage,
   InstalledPackageComponents,
   InstalledSkill,
   RegistryIndex,
-  RegistryStatus,
   RegistryTranslations,
   RegistryUpdateStatus,
   RemoveSkillResult,
   SkillSource,
-  TargetStatus,
   UpdatePackageResult,
 } from '@shared/ipc';
 import {

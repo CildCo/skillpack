@@ -9,8 +9,8 @@ import {
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RegistryEntry } from '../../../src/core/types.js';
-import { PackagePage } from '../../../src/renderer/src/pages/PackagePage';
 import { resetInstalledStore } from '../../../src/renderer/src/installed-store';
+import { PackagePage } from '../../../src/renderer/src/pages/PackagePage';
 import { clearRegistryIndex } from '../../../src/renderer/src/registry-store';
 import { clearRegistryTranslations } from '../../../src/renderer/src/translation-store';
 import { renderWithI18n } from './render';

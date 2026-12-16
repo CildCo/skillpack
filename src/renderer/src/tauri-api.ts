@@ -31,8 +31,7 @@ async function call<T>(command: string, payload?: unknown): Promise<T> {
 export function createTauriApi(): SkillpackApi {
   return {
     detect: () => call('targets_detect'),
-    agentsProbe: (payload) =>
-      call('agents_probe', payload ?? { force: false }),
+    agentsProbe: (payload) => call('agents_probe', payload ?? { force: false }),
     agentsLatestVersions: (payload) =>
       call('agents_latest_versions', payload ?? { force: false }),
     list: () => call('skills_list'),

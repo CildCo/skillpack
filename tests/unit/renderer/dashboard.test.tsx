@@ -8,8 +8,8 @@ import type {
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Dashboard } from '../../../src/renderer/src/pages/Dashboard';
 import { resetInstalledStore } from '../../../src/renderer/src/installed-store';
+import { Dashboard } from '../../../src/renderer/src/pages/Dashboard';
 import { clearRegistryStatus } from '../../../src/renderer/src/registry-store';
 import { renderWithI18n } from './render';
 

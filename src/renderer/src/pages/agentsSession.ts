@@ -1,7 +1,6 @@
 import type {
   AgentLatestVersion,
   AgentProbeResult,
-  AgentStatus,
   TargetStatus,
 } from '@shared/ipc';
 import { api } from '../api';
