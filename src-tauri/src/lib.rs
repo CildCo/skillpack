@@ -1,3 +1,4 @@
+pub mod agent_probe;
 pub mod agents;
 pub mod archive;
 pub mod commands;
@@ -117,6 +118,7 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let state = app.state::<AppState>();
+            state.agent_probe.attach(handle.clone());
             let panic_home = state.home.clone();
             let default_hook = std::panic::take_hook();
             std::panic::set_hook(Box::new(move |info| {

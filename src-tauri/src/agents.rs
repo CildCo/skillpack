@@ -1,7 +1,3 @@
-use crate::config::load_config;
-use crate::error::AppResult;
-use crate::targets::detect_targets;
-use crate::types::TargetStatus;
 use crate::util::now_iso;
 use futures_util::future::join_all;
 use regex::Regex;
@@ -10,14 +6,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::{LazyLock, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::LazyLock;
+use std::time::Duration;
 use tokio::process::Command;
 
 pub const PROBE_TIMEOUT_MS: u64 = 10_000;
 const LATEST_TIMEOUT_MS: u64 = 8_000;
 const LATEST_CONNECT_TIMEOUT_MS: u64 = 4_000;
-const LATEST_CACHE_TTL: Duration = Duration::from_secs(6 * 60 * 60);
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -26,9 +21,6 @@ static VERSION_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(?:^|[^0-9a-z])v?(\d+\.\d+\.\d+(?:[-+][0-9a-z][0-9a-z.-]*)?)\b")
         .unwrap()
 });
-
-static LATEST_CACHE: LazyLock<Mutex<Option<(Instant, Vec<AgentLatestVersion>)>>> =
-    LazyLock::new(|| Mutex::new(None));
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
@@ -528,25 +520,6 @@ pub(crate) async fn probe_executable(
     }
 }
 
-async fn probe_installation(
-    path: PathBuf,
-    real_path: Option<String>,
-    is_path_default: bool,
-    source: String,
-) -> AgentInstallation {
-    probe_executable(path, real_path, is_path_default, source, PROBE_TIMEOUT_MS).await
-}
-
-async fn probe_cli_installations(spec: &AgentCliSpec) -> Vec<AgentInstallation> {
-    let candidates = find_cli_candidates(spec);
-    let probes = candidates
-        .into_iter()
-        .map(|(path, real_path, is_path_default, source)| {
-            async move { probe_installation(path, real_path, is_path_default, source).await }
-        });
-    join_all(probes).await
-}
-
 pub fn conflict_reasons(
     installations: &[AgentInstallation],
     has_cli_spec: bool,
@@ -579,98 +552,6 @@ pub fn conflict_reasons(
         reasons.push("cli-not-found".to_string());
     }
     reasons
-}
-
-async fn probe_agent(target: TargetStatus) -> AgentStatus {
-    let spec = cli_spec(&target.id);
-    let installations = match spec {
-        Some(spec) => probe_cli_installations(spec).await,
-        None => Vec::new(),
-    };
-    let primary = installations
-        .iter()
-        .find(|item| item.is_path_default && item.runnable)
-        .or_else(|| installations.iter().find(|item| item.runnable))
-        .or_else(|| installations.iter().find(|item| item.is_path_default))
-        .or_else(|| installations.first());
-    let (status, cli_path, cli_runnable, cli_error, cli_error_kind, current_version) = match spec {
-        None => (
-            if target.exists {
-                "directory"
-            } else {
-                "not-installed"
-            },
-            None,
-            false,
-            None,
-            None,
-            None,
-        ),
-        Some(_) if installations.is_empty() => (
-            if target.exists {
-                "directory-only"
-            } else {
-                "not-installed"
-            },
-            None,
-            false,
-            None,
-            None,
-            None,
-        ),
-        Some(_) => {
-            let primary = primary.expect("non-empty installations");
-            (
-                if primary.runnable {
-                    "installed"
-                } else {
-                    "installed-broken"
-                },
-                Some(primary.path.clone()),
-                primary.runnable,
-                primary.error.clone(),
-                primary.error_kind,
-                primary.version.clone(),
-            )
-        }
-    };
-    let reasons = conflict_reasons(
-        &installations,
-        spec.is_some(),
-        target.exists,
-        target.writable,
-    );
-    AgentStatus {
-        id: target.id,
-        name: target.name,
-        skills_dir: target.skills_dir,
-        path_source: target.path_source,
-        env_var: target.env_var,
-        known: target.known,
-        exists: target.exists,
-        writable: target.writable,
-        skill_count: target.skill_count,
-        status: status.to_string(),
-        current_version,
-        latest_version: None,
-        cli_path,
-        cli_runnable,
-        cli_error,
-        cli_error_kind,
-        installations,
-        conflict_reasons: reasons,
-    }
-}
-
-pub async fn agents_probe(home: &str) -> AppResult<AgentProbeResult> {
-    let config = load_config(home).await?;
-    let targets = detect_targets(home, Some(&config)).await?;
-    let agents = join_all(targets.into_iter().map(probe_agent)).await;
-    Ok(AgentProbeResult {
-        checked_at: now_iso(),
-        agents,
-        refreshing: false,
-    })
 }
 
 async fn fetch_latest(client: &Client, spec: &AgentCliSpec) -> AgentLatestVersion {
@@ -783,16 +664,7 @@ fn version_is_missing(value: &serde_json::Value) -> bool {
         .is_some_and(|version| !version.is_empty())
 }
 
-pub async fn agents_latest_versions(force: bool) -> Vec<AgentLatestVersion> {
-    if !force {
-        if let Ok(cache) = LATEST_CACHE.lock() {
-            if let Some((at, values)) = cache.as_ref() {
-                if at.elapsed() < LATEST_CACHE_TTL {
-                    return values.clone();
-                }
-            }
-        }
-    }
+pub(crate) async fn fetch_all_latest() -> Vec<AgentLatestVersion> {
     let client = match Client::builder()
         .connect_timeout(Duration::from_millis(LATEST_CONNECT_TIMEOUT_MS))
         .timeout(Duration::from_millis(LATEST_TIMEOUT_MS))
@@ -812,16 +684,7 @@ pub async fn agents_latest_versions(force: bool) -> Vec<AgentLatestVersion> {
                 .collect();
         }
     };
-    let values = join_all(
-        CLI_SPECS
-            .iter()
-            .map(|spec| fetch_latest(&client, spec)),
-    )
-    .await;
-    if let Ok(mut cache) = LATEST_CACHE.lock() {
-        *cache = Some((Instant::now(), values.clone()));
-    }
-    values
+    join_all(CLI_SPECS.iter().map(|spec| fetch_latest(&client, spec))).await
 }
 
 #[cfg(test)]

@@ -60,6 +60,7 @@ pub struct AppState {
     pub logger: Logger,
     pub version: String,
     pub install_cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    pub agent_probe: crate::agent_probe::AgentProbeService,
 }
 
 impl AppState {
@@ -75,6 +76,7 @@ impl AppState {
             real_home.clone()
         };
         let logger = Logger::new(&home);
+        let agent_probe = crate::agent_probe::AgentProbeService::new(&home, logger.clone());
         Self {
             home,
             real_home,
@@ -82,6 +84,7 @@ impl AppState {
             logger,
             version: env!("CARGO_PKG_VERSION").to_string(),
             install_cancels: Mutex::new(HashMap::new()),
+            agent_probe,
         }
     }
 }
@@ -179,25 +182,15 @@ pub async fn targets_detect(state: State<'_, AppState>) -> AppResult<Vec<TargetS
 #[tauri::command]
 pub async fn agents_probe(
     state: State<'_, AppState>,
+    payload: Option<Value>,
 ) -> AppResult<crate::agents::AgentProbeResult> {
     logged(&state, "agents:probe", async {
-        let result = crate::agents::agents_probe(&state.home).await?;
-        let installed = result
-            .agents
-            .iter()
-            .filter(|agent| agent.exists)
-            .count();
-        state.logger.log(
-            "info",
-            "agents.probe",
-            json!({
-                "agents": result.agents.len(),
-                "available": installed,
-                "conflicts": result.agents.iter().filter(|agent| !agent.conflict_reasons.is_empty()).count(),
-            }),
-            None,
-        );
-        Ok(result)
+        let force = payload
+            .as_ref()
+            .and_then(|value| payload_value(value).get("force"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        state.agent_probe.probe(force).await
     })
     .await
 }
@@ -210,7 +203,7 @@ pub async fn agents_latest_versions(
     logged(&state, "agents:latestVersions", async {
         let body = payload_value(&payload);
         let force = optional_bool(body, "force").unwrap_or(false);
-        let result = crate::agents::agents_latest_versions(force).await;
+        let result = state.agent_probe.latest_versions(force).await;
         let with_version = result
             .iter()
             .filter(|item| item.latest_version.is_some())
