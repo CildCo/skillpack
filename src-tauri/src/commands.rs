@@ -307,7 +307,11 @@ pub async fn skills_list_packages(state: State<'_, AppState>) -> AppResult<Insta
     logged(&state, "skills:listPackages", async {
         let config = load_config(&state.home).await?;
         let cache = read_registry_cache_for(&state.home, &config).await?;
-        let entries = cache.index.map(|index| index.entries).unwrap_or_default();
+        let entries = cache
+            .index
+            .as_deref()
+            .map(|index| index.entries.clone())
+            .unwrap_or_default();
         list_installed_packages(&state.home, &entries).await
     })
     .await
@@ -1332,7 +1336,14 @@ async fn registry_entry_for(
     let cache = read_registry_cache_for(home, &config).await?;
     cache
         .index
-        .and_then(|index| index.entries.into_iter().find(|item| item.id == package_id))
+        .as_deref()
+        .and_then(|index| {
+            index
+                .entries
+                .iter()
+                .find(|item| item.id == package_id)
+                .cloned()
+        })
         .ok_or_else(|| AppError::environment("registry entry not found"))
 }
 
@@ -1492,7 +1503,7 @@ pub async fn registry_skill_content(
         let skill_id = require_str(body, "skillId")?;
         let config = load_config(&state.home).await?;
         let cache = read_registry_cache_for(&state.home, &config).await?;
-        let result = read_skill_content(cache.index.as_ref(), &package_id, &skill_id).await;
+        let result = read_skill_content(cache.index.as_deref(), &package_id, &skill_id).await;
         serde_json::to_value(result).map_err(|error| error.into())
     })
     .await

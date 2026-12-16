@@ -12,7 +12,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, UNIX_EPOCH};
 use tokio::fs;
 use tokio::time::Instant;
@@ -68,7 +68,7 @@ pub struct RegistryMeta {
 
 #[derive(Clone, Debug)]
 pub struct RegistryCache {
-    pub index: Option<RegistryIndex>,
+    pub index: Option<Arc<RegistryIndex>>,
     pub meta: Option<RegistryMeta>,
 }
 
@@ -95,21 +95,296 @@ struct RemoteMetaSummary {
     index_hash: String,
 }
 
-struct CachedIndex {
-    mtime_nanos: u128,
-    size: u64,
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct CacheKey {
+    home: String,
     source_url: String,
-    index: RegistryIndex,
 }
 
-fn index_cache() -> &'static Mutex<HashMap<String, CachedIndex>> {
-    static CACHE: OnceLock<Mutex<HashMap<String, CachedIndex>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Fingerprint {
+    index_mtime_nanos: u128,
+    index_size: u64,
+    meta_mtime_nanos: u128,
+    meta_size: u64,
+}
+
+struct LoadedIndex {
+    index: Arc<RegistryIndex>,
+    meta: Option<RegistryMeta>,
+    translations: OnceLock<RegistryTranslations>,
+}
+
+struct CachedEntry {
+    fingerprint: Fingerprint,
+    loaded: Arc<LoadedIndex>,
+}
+
+pub struct RegistryService {
+    entries: Mutex<HashMap<CacheKey, CachedEntry>>,
+    bundled: Mutex<Option<Arc<LoadedIndex>>>,
+    load_lock: tokio::sync::Mutex<()>,
+}
+
+impl RegistryService {
+    pub fn new() -> Self {
+        Self {
+            entries: Mutex::new(HashMap::new()),
+            bundled: Mutex::new(None),
+            load_lock: tokio::sync::Mutex::new(()),
+        }
+    }
+
+    fn cached(&self, key: &CacheKey, fingerprint: &Fingerprint) -> Option<Arc<LoadedIndex>> {
+        let entries = self.entries.lock().ok()?;
+        let entry = entries.get(key)?;
+        (entry.fingerprint == *fingerprint).then(|| entry.loaded.clone())
+    }
+
+    fn insert(
+        &self,
+        home: &str,
+        source_url: &str,
+        fingerprint: Fingerprint,
+        loaded: Arc<LoadedIndex>,
+    ) {
+        if let Ok(mut entries) = self.entries.lock() {
+            entries.retain(|key, _| key.home != home);
+            entries.insert(
+                CacheKey {
+                    home: home.to_string(),
+                    source_url: source_url.to_string(),
+                },
+                CachedEntry {
+                    fingerprint,
+                    loaded,
+                },
+            );
+        }
+    }
+
+    pub fn invalidate_home(&self, home: &str) {
+        if let Ok(mut entries) = self.entries.lock() {
+            entries.retain(|key, _| key.home != home);
+        }
+    }
+
+    pub fn invalidate_all(&self) {
+        if let Ok(mut entries) = self.entries.lock() {
+            entries.clear();
+        }
+        if let Ok(mut bundled) = self.bundled.lock() {
+            *bundled = None;
+        }
+    }
+
+    async fn bundled(&self) -> Option<Arc<LoadedIndex>> {
+        if let Some(loaded) = self.bundled.lock().ok().and_then(|slot| slot.clone()) {
+            return Some(loaded);
+        }
+        let _guard = self.load_lock.lock().await;
+        if let Some(loaded) = self.bundled.lock().ok().and_then(|slot| slot.clone()) {
+            return Some(loaded);
+        }
+        let index = parse_registry_index(BUNDLED_INDEX, "bundled://registry/index.json").ok()?;
+        let loaded = Arc::new(LoadedIndex {
+            index: Arc::new(index),
+            meta: Some(RegistryMeta {
+                source_url: "bundled://registry/index.json".to_string(),
+                fetched_at: None,
+                etag: None,
+                index_hash: None,
+                fetched_via: None,
+            }),
+            translations: OnceLock::new(),
+        });
+        if let Ok(mut slot) = self.bundled.lock() {
+            *slot = Some(loaded.clone());
+        }
+        Some(loaded)
+    }
+
+    async fn read_disk_cached(
+        &self,
+        home: &str,
+        effective_url: &str,
+    ) -> Option<Arc<LoadedIndex>> {
+        let key = CacheKey {
+            home: home.to_string(),
+            source_url: effective_url.to_string(),
+        };
+        if let Some(fingerprint) = current_fingerprint(home).await {
+            if let Some(loaded) = self.cached(&key, &fingerprint) {
+                return Some(loaded);
+            }
+        }
+        let _guard = self.load_lock.lock().await;
+        let fingerprint = current_fingerprint(home).await?;
+        if let Some(loaded) = self.cached(&key, &fingerprint) {
+            return Some(loaded);
+        }
+        let loaded = load_disk_index(home, effective_url).await?;
+        self.insert(home, effective_url, fingerprint, loaded.clone());
+        Some(loaded)
+    }
+
+    async fn loaded_for_config(
+        &self,
+        home: &str,
+        config: &SkillpackConfig,
+    ) -> Option<Arc<LoadedIndex>> {
+        let effective = resolve_registry_url(config);
+        if effective.is_empty() {
+            return self.bundled().await;
+        }
+        match self.read_disk_cached(home, &effective).await {
+            Some(loaded) => Some(loaded),
+            None => self.bundled().await,
+        }
+    }
+
+    async fn loaded_for_home(&self, home: &str) -> Option<Arc<LoadedIndex>> {
+        let meta_url = fs::read_to_string(registry_meta_path(home))
+            .await
+            .ok()
+            .and_then(|raw| serde_json::from_str::<RegistryMeta>(&raw).ok())
+            .map(|meta| meta.source_url);
+        if let Some(url) = meta_url {
+            if let Some(loaded) = self.read_disk_cached(home, &url).await {
+                return Some(loaded);
+            }
+        }
+        self.bundled().await
+    }
+
+    pub async fn read_cache(&self, home: &str) -> AppResult<RegistryCache> {
+        Ok(to_cache(self.loaded_for_home(home).await))
+    }
+
+    pub async fn read_cache_for(
+        &self,
+        home: &str,
+        config: &SkillpackConfig,
+    ) -> AppResult<RegistryCache> {
+        Ok(to_cache(self.loaded_for_config(home, config).await))
+    }
+
+    pub async fn translations_for(
+        &self,
+        home: &str,
+        config: &SkillpackConfig,
+    ) -> RegistryTranslations {
+        match self.loaded_for_config(home, config).await {
+            Some(loaded) => loaded
+                .translations
+                .get_or_init(|| compute_registry_translations(&loaded.index))
+                .clone(),
+            None => empty_translations(),
+        }
+    }
+
+    pub async fn translations_for_home(&self, home: &str) -> RegistryTranslations {
+        match self.loaded_for_home(home).await {
+            Some(loaded) => loaded
+                .translations
+                .get_or_init(|| compute_registry_translations(&loaded.index))
+                .clone(),
+            None => empty_translations(),
+        }
+    }
+
+    pub(crate) fn store_refreshed(
+        &self,
+        home: &str,
+        source_url: &str,
+        fingerprint: Fingerprint,
+        index: RegistryIndex,
+        meta: RegistryMeta,
+    ) -> Arc<RegistryIndex> {
+        let index = Arc::new(index);
+        let loaded = Arc::new(LoadedIndex {
+            index: index.clone(),
+            meta: Some(meta),
+            translations: OnceLock::new(),
+        });
+        self.insert(home, source_url, fingerprint, loaded);
+        index
+    }
+}
+
+pub fn registry_service() -> &'static RegistryService {
+    static SERVICE: OnceLock<RegistryService> = OnceLock::new();
+    SERVICE.get_or_init(RegistryService::new)
 }
 
 pub fn clear_registry_index_cache() {
-    if let Ok(mut cache) = index_cache().lock() {
-        cache.clear();
+    registry_service().invalidate_all();
+}
+
+pub fn invalidate_registry_cache(home: &str) {
+    registry_service().invalidate_home(home);
+}
+
+async fn file_version(path: &str) -> Option<(u128, u64)> {
+    let metadata = fs::metadata(path).await.ok()?;
+    let modified = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    Some((modified, metadata.len()))
+}
+
+async fn current_fingerprint(home: &str) -> Option<Fingerprint> {
+    let (index_mtime_nanos, index_size) = file_version(&registry_cache_path(home)).await?;
+    let (meta_mtime_nanos, meta_size) = file_version(&registry_meta_path(home)).await?;
+    Some(Fingerprint {
+        index_mtime_nanos,
+        index_size,
+        meta_mtime_nanos,
+        meta_size,
+    })
+}
+
+async fn load_disk_index(home: &str, effective_url: &str) -> Option<Arc<LoadedIndex>> {
+    let meta_raw = fs::read_to_string(registry_meta_path(home)).await.ok()?;
+    let meta: RegistryMeta = serde_json::from_str(&meta_raw).ok()?;
+    if !cache_source_matches(&meta, effective_url) {
+        return None;
+    }
+    let raw = fs::read_to_string(registry_cache_path(home)).await.ok()?;
+    let index = parse_registry_index(&raw, &meta.source_url).ok()?;
+    if let Some(expected) = meta.index_hash.as_deref() {
+        let derived = derive_index_meta(&index);
+        if expected != derived.index_hash {
+            return None;
+        }
+    }
+    Some(Arc::new(LoadedIndex {
+        index: Arc::new(index),
+        meta: Some(meta),
+        translations: OnceLock::new(),
+    }))
+}
+
+fn to_cache(loaded: Option<Arc<LoadedIndex>>) -> RegistryCache {
+    match loaded {
+        Some(loaded) => RegistryCache {
+            index: Some(loaded.index.clone()),
+            meta: loaded.meta.clone(),
+        },
+        None => RegistryCache {
+            index: None,
+            meta: None,
+        },
+    }
+}
+
+fn empty_translations() -> RegistryTranslations {
+    RegistryTranslations {
+        entries: BTreeMap::new(),
+        skills: BTreeMap::new(),
     }
 }
 
@@ -702,215 +977,68 @@ pub fn slim_registry_index(index: &RegistryIndex) -> RegistryIndex {
 }
 
 pub async fn load_registry_translations(home: &str) -> RegistryTranslations {
-    let cache = read_registry_cache(home).await.unwrap_or(RegistryCache {
-        index: None,
-        meta: None,
-    });
-    load_registry_translations_from_cache(home, cache).await
+    registry_service().translations_for_home(home).await
 }
 
 pub async fn load_registry_translations_for(
     home: &str,
     config: &SkillpackConfig,
 ) -> RegistryTranslations {
-    let cache = read_registry_cache_for(home, config)
-        .await
-        .unwrap_or(RegistryCache {
-            index: None,
-            meta: None,
-        });
-    load_registry_translations_from_cache(home, cache).await
+    registry_service().translations_for(home, config).await
 }
 
-async fn load_registry_translations_from_cache(
-    _home: &str,
-    cache: RegistryCache,
-) -> RegistryTranslations {
-    let result: AppResult<RegistryTranslations> = async {
-        let file: Value = serde_json::from_str(BUNDLED_ZH)?;
-        let texts = file.get("texts").and_then(|value| value.as_object());
-        let entry_hashes = file.get("entries").and_then(|value| value.as_object());
-        let skill_hashes = file.get("skills").and_then(|value| value.as_object());
-        let Some(index) = cache.index else {
-            return Ok(RegistryTranslations {
-                entries: BTreeMap::new(),
-                skills: BTreeMap::new(),
-            });
-        };
-        let hash_text = |text: &str| {
-            let mut hash = Sha256::new();
-            hash.update(text.as_bytes());
-            hex::encode(hash.finalize())
-        };
-        let mut entries = BTreeMap::new();
-        let mut skills = BTreeMap::new();
-        for entry in &index.entries {
-            if let (Some(entry_hash), Some(texts)) =
-                (entry_hashes.and_then(|map| map.get(&entry.id)), texts)
-            {
-                if let Some(entry_hash) = entry_hash.as_str() {
-                    if let Some(text) = texts.get(entry_hash).and_then(|value| value.as_str()) {
-                        if hash_text(&entry.description) == entry_hash {
-                            entries.insert(entry.id.clone(), text.to_string());
-                        }
-                    }
-                }
-            }
-            for skill in &entry.skills {
-                if let (Some(skill_hash), Some(texts)) =
-                    (skill_hashes.and_then(|map| map.get(&skill.id)), texts)
-                {
-                    if let Some(skill_hash) = skill_hash.as_str() {
-                        if let Some(text) = texts.get(skill_hash).and_then(|value| value.as_str()) {
-                            if hash_text(&skill.description) == skill_hash {
-                                skills.insert(skill.id.clone(), text.to_string());
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Ok(RegistryTranslations { entries, skills })
-    }
-    .await;
-    result.unwrap_or_else(|_| RegistryTranslations {
-        entries: BTreeMap::new(),
-        skills: BTreeMap::new(),
-    })
-}
-
-async fn read_index_file(path: &str, source_url: &str) -> AppResult<RegistryIndex> {
-    let metadata = fs::metadata(path).await?;
-    let modified = metadata
-        .modified()
-        .ok()
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-        .map(|duration| duration.as_nanos())
-        .unwrap_or(0);
-    let size = metadata.len();
-    if let Ok(cache) = index_cache().lock() {
-        if let Some(cached) = cache.get(path) {
-            if cached.mtime_nanos == modified
-                && cached.size == size
-                && cached.source_url == source_url
-            {
-                return Ok(cached.index.clone());
-            }
-        }
-    }
-    let raw = match fs::read_to_string(path).await {
-        Ok(raw) => raw,
-        Err(error) => {
-            if let Ok(mut cache) = index_cache().lock() {
-                cache.remove(path);
-            }
-            return Err(error.into());
-        }
+fn compute_registry_translations(index: &RegistryIndex) -> RegistryTranslations {
+    let Ok(file) = serde_json::from_str::<Value>(BUNDLED_ZH) else {
+        return empty_translations();
     };
-    let index = parse_registry_index(&raw, source_url)?;
-    if let Ok(mut cache) = index_cache().lock() {
-        cache.insert(
-            path.to_string(),
-            CachedIndex {
-                mtime_nanos: modified,
-                size,
-                source_url: source_url.to_string(),
-                index: index.clone(),
-            },
-        );
-    }
-    Ok(index)
-}
-
-async fn read_bundled_index() -> AppResult<RegistryIndex> {
-    let key = "bundled://registry/index.json".to_string();
-    if let Ok(cache) = index_cache().lock() {
-        if let Some(cached) = cache.get(&key) {
-            return Ok(cached.index.clone());
+    let texts = file.get("texts").and_then(|value| value.as_object());
+    let entry_hashes = file.get("entries").and_then(|value| value.as_object());
+    let skill_hashes = file.get("skills").and_then(|value| value.as_object());
+    let hash_text = |text: &str| {
+        let mut hash = Sha256::new();
+        hash.update(text.as_bytes());
+        hex::encode(hash.finalize())
+    };
+    let mut entries = BTreeMap::new();
+    let mut skills = BTreeMap::new();
+    for entry in &index.entries {
+        if let (Some(entry_hash), Some(texts)) =
+            (entry_hashes.and_then(|map| map.get(&entry.id)), texts)
+        {
+            if let Some(entry_hash) = entry_hash.as_str() {
+                if let Some(text) = texts.get(entry_hash).and_then(|value| value.as_str()) {
+                    if hash_text(&entry.description) == entry_hash {
+                        entries.insert(entry.id.clone(), text.to_string());
+                    }
+                }
+            }
+        }
+        for skill in &entry.skills {
+            if let (Some(skill_hash), Some(texts)) =
+                (skill_hashes.and_then(|map| map.get(&skill.id)), texts)
+            {
+                if let Some(skill_hash) = skill_hash.as_str() {
+                    if let Some(text) = texts.get(skill_hash).and_then(|value| value.as_str()) {
+                        if hash_text(&skill.description) == skill_hash {
+                            skills.insert(skill.id.clone(), text.to_string());
+                        }
+                    }
+                }
+            }
         }
     }
-    let index = parse_registry_index(BUNDLED_INDEX, "bundled://registry/index.json")?;
-    if let Ok(mut cache) = index_cache().lock() {
-        cache.insert(
-            key,
-            CachedIndex {
-                mtime_nanos: 0,
-                size: BUNDLED_INDEX.len() as u64,
-                source_url: "bundled://registry/index.json".to_string(),
-                index: index.clone(),
-            },
-        );
-    }
-    Ok(index)
-}
-
-async fn read_bundled_cache() -> RegistryCache {
-    match read_bundled_index().await {
-        Ok(index) => RegistryCache {
-            index: Some(index),
-            meta: Some(RegistryMeta {
-                source_url: "bundled://registry/index.json".to_string(),
-                fetched_at: None,
-                etag: None,
-                index_hash: None,
-                fetched_via: None,
-            }),
-        },
-        Err(_) => RegistryCache {
-            index: None,
-            meta: None,
-        },
-    }
-}
-
-fn cache_index_matches(meta: &RegistryMeta, index: &RegistryIndex) -> bool {
-    match meta.index_hash.as_deref() {
-        Some(expected) => expected == derive_index_meta(index).index_hash,
-        None => true,
-    }
+    RegistryTranslations { entries, skills }
 }
 
 pub async fn read_registry_cache(home: &str) -> AppResult<RegistryCache> {
-    if let Ok(meta_raw) = fs::read_to_string(registry_meta_path(home)).await {
-        if let Ok(meta) = serde_json::from_str::<RegistryMeta>(&meta_raw) {
-            if let Ok(index) = read_index_file(&registry_cache_path(home), &meta.source_url).await {
-                if cache_index_matches(&meta, &index) {
-                    return Ok(RegistryCache {
-                        index: Some(index),
-                        meta: Some(meta),
-                    });
-                }
-            }
-        }
-    }
-    Ok(read_bundled_cache().await)
+    registry_service().read_cache(home).await
 }
 
 pub async fn read_registry_cache_for(
     home: &str,
     config: &SkillpackConfig,
 ) -> AppResult<RegistryCache> {
-    let effective = resolve_registry_url(config);
-    if effective.is_empty() {
-        return Ok(read_bundled_cache().await);
-    }
-    if let Ok(meta_raw) = fs::read_to_string(registry_meta_path(home)).await {
-        if let Ok(meta) = serde_json::from_str::<RegistryMeta>(&meta_raw) {
-            if cache_source_matches(&meta, &effective) {
-                if let Ok(index) =
-                    read_index_file(&registry_cache_path(home), &meta.source_url).await
-                {
-                    if cache_index_matches(&meta, &index) {
-                        return Ok(RegistryCache {
-                            index: Some(index),
-                            meta: Some(meta),
-                        });
-                    }
-                }
-            }
-        }
-    }
-    Ok(read_bundled_cache().await)
+    registry_service().read_cache_for(home, config).await
 }
 
 async fn write_registry_cache(
@@ -936,14 +1064,11 @@ async fn write_registry_cache(
     .await?;
     fs::rename(&index_temp, &index_path).await?;
     fs::rename(&meta_temp, &meta_path).await?;
-    if let Ok(mut cache) = index_cache().lock() {
-        cache.remove(&index_path);
-    }
     Ok(())
 }
 
 #[allow(clippy::too_many_lines)]
-pub async fn refresh_registry(home: &str, config: &SkillpackConfig) -> AppResult<RegistryIndex> {
+pub async fn refresh_registry(home: &str, config: &SkillpackConfig) -> AppResult<Arc<RegistryIndex>> {
     let url = resolve_registry_url(config);
     if url.is_empty() {
         return Err(AppError::config("registry URL is not configured"));
@@ -1002,6 +1127,14 @@ pub async fn refresh_registry(home: &str, config: &SkillpackConfig) -> AppResult
                     remote: Some(summarize_meta(&stored_meta)),
                 };
                 write_update_state(home, &state).await?;
+                let fingerprint = current_fingerprint(home).await.unwrap_or(Fingerprint {
+                    index_mtime_nanos: 0,
+                    index_size: 0,
+                    meta_mtime_nanos: 0,
+                    meta_size: 0,
+                });
+                let index =
+                    registry_service().store_refreshed(home, &url, fingerprint, index, meta);
                 return Ok(index);
             }
             Err(error) => {
@@ -1151,5 +1284,202 @@ mod tests {
         assert!(result.is_err());
         assert!(started.elapsed() < Duration::from_millis(250));
         let _ = server.await;
+    }
+}
+
+#[cfg(test)]
+mod service_tests {
+    use super::*;
+    use crate::config::parse_config;
+    use serde_json::json;
+    use std::fs as std_fs;
+    use std::path::Path;
+
+    fn temp_home(label: &str) -> String {
+        let path = std::env::temp_dir().join(format!(
+            "skillpack-registry-service-{label}-{}",
+            crate::util::random_suffix()
+        ));
+        std_fs::create_dir_all(path.join(".skillpack").join("registry")).unwrap();
+        path.to_string_lossy().to_string()
+    }
+
+    fn write_index(home: &str, generated_at: &str, entry_id: Option<&str>) {
+        let entries = match entry_id {
+            Some(id) => vec![json!({
+                "id": id,
+                "name": id,
+                "description": "demo",
+                "source": {
+                    "repo": "o/r",
+                    "path": "skills/demo",
+                    "ref": "main",
+                    "commit": "a".repeat(40),
+                    "url": "https://github.com/o/r",
+                    "archiveUrl": "https://codeload.github.com/o/r/tar.gz/aaaa"
+                },
+                "license": "MIT",
+                "stars": 1,
+                "lastCommit": "2026-12-10T00:00:00Z",
+                "categories": [],
+                "compatibility": {},
+                "hash": "b".repeat(64),
+                "readmeExcerpt": "",
+                "tier": "official",
+                "kind": "skill",
+                "hosts": [],
+                "files": [],
+                "skills": []
+            })],
+            None => Vec::new(),
+        };
+        let index = json!({
+            "schemaVersion": 4,
+            "generatedAt": generated_at,
+            "registryUrl": "https://example.test/index.json",
+            "entries": entries
+        });
+        std_fs::write(
+            Path::new(home)
+                .join(".skillpack")
+                .join("registry")
+                .join("index.json"),
+            serde_json::to_string_pretty(&index).unwrap(),
+        )
+        .unwrap();
+    }
+
+    fn write_meta(home: &str, source_url: &str, index_hash: Option<&str>) {
+        let meta = json!({
+            "sourceUrl": source_url,
+            "fetchedAt": "2026-12-16T00:00:00Z",
+            "etag": null,
+            "indexHash": index_hash,
+        });
+        std_fs::write(
+            Path::new(home)
+                .join(".skillpack")
+                .join("registry")
+                .join("meta.json"),
+            serde_json::to_string_pretty(&meta).unwrap(),
+        )
+        .unwrap();
+    }
+
+    fn config_for(url: &str) -> SkillpackConfig {
+        parse_config(json!({ "registry": { "url": url } })).unwrap()
+    }
+
+    #[tokio::test]
+    async fn repeated_reads_share_loaded_index_and_reload_on_change() {
+        let home = temp_home("reload");
+        write_index(&home, "2026-12-16T00:00:00Z", None);
+        write_meta(&home, "https://example.test/index.json", None);
+        let config = config_for("https://example.test/index.json");
+        let service = RegistryService::new();
+
+        let first = service
+            .read_cache_for(&home, &config)
+            .await
+            .unwrap()
+            .index
+            .unwrap();
+        let second = service
+            .read_cache_for(&home, &config)
+            .await
+            .unwrap()
+            .index
+            .unwrap();
+        assert!(Arc::ptr_eq(&first, &second));
+        assert_eq!(first.entries.len(), 0);
+
+        write_index(&home, "2026-12-16T01:00:00Z", Some("fresh-entry"));
+        let third = service
+            .read_cache_for(&home, &config)
+            .await
+            .unwrap()
+            .index
+            .unwrap();
+        assert!(!Arc::ptr_eq(&first, &third));
+        assert_eq!(third.entries.len(), 1);
+        assert_eq!(third.entries[0].id, "fresh-entry");
+    }
+
+    #[tokio::test]
+    async fn concurrent_cold_reads_share_one_loaded_index() {
+        let home = temp_home("singleflight");
+        write_index(&home, "2026-12-16T00:00:00Z", None);
+        write_meta(&home, "https://example.test/index.json", None);
+        let config = config_for("https://example.test/index.json");
+        let service = RegistryService::new();
+
+        let (a, b) = tokio::join!(
+            service.read_cache_for(&home, &config),
+            service.read_cache_for(&home, &config)
+        );
+        let a = a.unwrap().index.unwrap();
+        let b = b.unwrap().index.unwrap();
+        assert!(Arc::ptr_eq(&a, &b));
+    }
+
+    #[tokio::test]
+    async fn hash_mismatch_falls_back_to_bundled_index() {
+        let home = temp_home("mismatch");
+        write_index(&home, "2026-12-16T00:00:00Z", None);
+        write_meta(
+            &home,
+            "https://example.test/index.json",
+            Some(&"0".repeat(64)),
+        );
+        let config = config_for("https://example.test/index.json");
+        let plugin_service = RegistryService::new();
+        let cache = plugin_service
+            .read_cache_for(&home, &config)
+            .await
+            .unwrap();
+        let index = cache.index.unwrap();
+        let bundled: RegistryIndex = serde_json::from_str(BUNDLED_INDEX).unwrap();
+        assert_eq!(index.entries.len(), bundled.entries.len());
+        assert!(cache.meta.unwrap().source_url.starts_with("bundled://"));
+    }
+
+    #[tokio::test]
+    async fn invalidate_home_forces_reload() {
+        let home = temp_home("invalidate");
+        write_index(&home, "2026-12-16T00:00:00Z", None);
+        write_meta(&home, "https://example.test/index.json", None);
+        let config = config_for("https://example.test/index.json");
+        let service = RegistryService::new();
+        let first = service
+            .read_cache_for(&home, &config)
+            .await
+            .unwrap()
+            .index
+            .unwrap();
+        service.invalidate_home(&home);
+        let second = service
+            .read_cache_for(&home, &config)
+            .await
+            .unwrap()
+            .index
+            .unwrap();
+        assert!(!Arc::ptr_eq(&first, &second));
+    }
+
+    #[tokio::test]
+    async fn translations_reuse_loaded_index_once() {
+        let home = temp_home("translations");
+        write_index(&home, "2026-12-16T00:00:00Z", None);
+        write_meta(&home, "https://example.test/index.json", None);
+        let config = config_for("https://example.test/index.json");
+        let service = RegistryService::new();
+        let loaded = service.loaded_for_config(&home, &config).await.unwrap();
+        assert!(loaded.translations.get().is_none());
+        let first = service.translations_for(&home, &config).await;
+        assert!(loaded.translations.get().is_some());
+        let second = service.translations_for(&home, &config).await;
+        assert_eq!(first.entries.len(), second.entries.len());
+        let loaded_again = service.loaded_for_config(&home, &config).await.unwrap();
+        assert!(Arc::ptr_eq(&loaded, &loaded_again));
     }
 }

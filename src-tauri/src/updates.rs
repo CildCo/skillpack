@@ -322,7 +322,14 @@ pub async fn update_package(options: UpdatePackageOptions) -> AppResult<UpdatePa
     let cache = read_registry_cache_for(&options.home, &config).await?;
     let entry = cache
         .index
-        .and_then(|index| index.entries.into_iter().find(|item| item.id == options.package_id))
+        .as_deref()
+        .and_then(|index| {
+            index
+                .entries
+                .iter()
+                .find(|item| item.id == options.package_id)
+                .cloned()
+        })
         .ok_or_else(|| AppError::environment("registry entry not found; refresh the index"))?;
     if entry.tier == "blocked" {
         return Err(AppError::audit("blocked registry entry"));
