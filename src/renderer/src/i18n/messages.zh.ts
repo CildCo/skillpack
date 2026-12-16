@@ -290,6 +290,8 @@ export const zh: Record<MessageKey, string> = {
   'agents.status.directory': '目录可用',
   'agents.status.directoryOnly': '发现目录，未发现命令行程序',
   'agents.status.notInstalled': '未检测到',
+  'agents.status.checking': '检测中…',
+  'agents.error.timeout': '版本检测超时（CLI 启动超过 10 秒）',
   'agents.latestVersion': '最新 v{version}',
   'agents.upToDate': '已是最新',
   'agents.updateAvailable': '有新版本',

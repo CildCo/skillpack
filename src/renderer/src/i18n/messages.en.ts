@@ -301,6 +301,9 @@ export const en = {
   'agents.status.directory': 'Folder available',
   'agents.status.directoryOnly': 'Folder found, CLI not found',
   'agents.status.notInstalled': 'Not detected',
+  'agents.status.checking': 'Checking…',
+  'agents.error.timeout':
+    'Version check timed out (the CLI took longer than 10s to start)',
   'agents.latestVersion': 'Latest v{version}',
   'agents.upToDate': 'Up to date',
   'agents.updateAvailable': 'New version available',

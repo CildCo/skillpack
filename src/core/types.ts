@@ -43,6 +43,13 @@ export interface TargetStatus {
   skillCount: number;
 }
 
+export type AgentErrorKind =
+  | 'timeout'
+  | 'spawn-failed'
+  | 'exit-nonzero'
+  | 'version-unparsed'
+  | 'other';
+
 export interface AgentInstallation {
   path: string;
   realPath?: string;
@@ -51,6 +58,9 @@ export interface AgentInstallation {
   source: string;
   isPathDefault: boolean;
   error?: string;
+  probed?: boolean;
+  errorKind?: AgentErrorKind;
+  checkedAt?: string;
 }
 
 export type AgentEnvironmentStatus =
@@ -58,7 +68,8 @@ export type AgentEnvironmentStatus =
   | 'installed-broken'
   | 'directory'
   | 'directory-only'
-  | 'not-installed';
+  | 'not-installed'
+  | 'checking';
 
 export interface AgentStatus extends TargetStatus {
   pathSource: TargetPathSource;
@@ -69,6 +80,7 @@ export interface AgentStatus extends TargetStatus {
   cliPath?: string;
   cliRunnable: boolean;
   cliError?: string;
+  cliErrorKind?: AgentErrorKind;
   installations: AgentInstallation[];
   conflictReasons: string[];
 }
@@ -76,6 +88,7 @@ export interface AgentStatus extends TargetStatus {
 export interface AgentProbeResult {
   checkedAt: string;
   agents: AgentStatus[];
+  refreshing?: boolean;
 }
 
 export interface AgentLatestVersion {

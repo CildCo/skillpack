@@ -264,7 +264,7 @@ export interface AppInfo {
 
 export interface SkillpackApi {
   detect(): Promise<unknown>;
-  agentsProbe?(): Promise<AgentProbeResult>;
+  agentsProbe?(payload?: { force?: boolean }): Promise<AgentProbeResult>;
   agentsLatestVersions?(payload?: {
     force?: boolean;
   }): Promise<AgentLatestVersion[]>;
@@ -320,6 +320,9 @@ export interface SkillpackApi {
   onInstallProgress?(
     callback: (event: InstallProgressEvent) => void,
   ): () => void;
+  onAgentsUpdated?(
+    callback: (result: AgentProbeResult) => void,
+  ): () => void;
   verifySkill(payload: VerifySkillPayload): Promise<HostVerifyResult>;
   registrySkillContent(
     payload: SkillContentPayload,
@@ -351,6 +354,7 @@ export interface SkillpackApi {
 
 export type {
   AgentEnvironmentStatus,
+  AgentErrorKind,
   AgentInstallation,
   AgentLatestVersion,
   AgentProbeResult,

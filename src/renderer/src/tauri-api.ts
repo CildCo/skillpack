@@ -1,4 +1,5 @@
 import type {
+  AgentProbeResult,
   InstallProgressEvent,
   RemoveSkillResult,
   SkillpackApi,
@@ -30,7 +31,8 @@ async function call<T>(command: string, payload?: unknown): Promise<T> {
 export function createTauriApi(): SkillpackApi {
   return {
     detect: () => call('targets_detect'),
-    agentsProbe: () => call('agents_probe'),
+    agentsProbe: (payload) =>
+      call('agents_probe', payload ?? { force: false }),
     agentsLatestVersions: (payload) =>
       call('agents_latest_versions', payload ?? { force: false }),
     list: () => call('skills_list'),
@@ -103,6 +105,20 @@ export function createTauriApi(): SkillpackApi {
       let unlisten: (() => void) | null = null;
       let cancelled = false;
       void listen<InstallProgressEvent>('install-progress', (event) => {
+        callback(event.payload);
+      }).then((stop) => {
+        if (cancelled) stop();
+        else unlisten = stop;
+      });
+      return () => {
+        cancelled = true;
+        unlisten?.();
+      };
+    },
+    onAgentsUpdated: (callback) => {
+      let unlisten: (() => void) | null = null;
+      let cancelled = false;
+      void listen<AgentProbeResult>('agents-updated', (event) => {
         callback(event.payload);
       }).then((stop) => {
         if (cancelled) stop();

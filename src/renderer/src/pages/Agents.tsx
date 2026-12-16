@@ -71,6 +71,7 @@ const STATUS_KEYS: Record<AgentStatus['status'], MessageKey> = {
   directory: 'agents.status.directory',
   'directory-only': 'agents.status.directoryOnly',
   'not-installed': 'agents.status.notInstalled',
+  checking: 'agents.status.checking',
 };
 
 const CONFLICT_KEYS: Record<string, MessageKey> = {
