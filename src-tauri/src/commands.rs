@@ -13,7 +13,7 @@ use crate::content::{
 use crate::doctor::run_doctor;
 use crate::error::{AppError, AppResult};
 use crate::favorites::{load_favorites, save_favorites, FavoriteSkill};
-use crate::host_verify::verify_host_skill;
+use crate::host_verify::verify_host_skill_cached;
 use crate::install::{add_skill, inspect_skill, InstallOptions};
 use crate::installed::list_installed_packages;
 use crate::lockfile::{export_lock_path, read_lock, write_lock};
@@ -934,7 +934,8 @@ pub async fn skills_verify(state: State<'_, AppState>, payload: Value, action_id
         if skill_name.is_empty() || skill_name.len() > 128 {
             return Err(AppError::config("skillName is invalid"));
         }
-        let result = verify_host_skill(&target_id, &skill_name).await;
+        let started = std::time::Instant::now();
+        let (result, cached) = verify_host_skill_cached(&target_id, &skill_name).await;
         state.logger.log(
             "info",
             "skills.verify",
@@ -943,6 +944,8 @@ pub async fn skills_verify(state: State<'_, AppState>, payload: Value, action_id
                 "skillName": skill_name,
                 "status": result.status,
                 "visibleCount": result.visible_count,
+                "cached": cached,
+                "durationMs": started.elapsed().as_millis(),
             }),
             None,
         );
