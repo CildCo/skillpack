@@ -425,6 +425,121 @@ async fn install_remove_sync_and_drift() {
 }
 
 #[tokio::test]
+async fn local_replace_updates_all_installed_targets_and_lock() {
+    let home = TestHome::new();
+    let source = make_skill(&home, "demo-skill");
+    add_skill(InstallOptions {
+        home: home.str(),
+        source_path: source.clone(),
+        target_ids: vec!["claude".into(), "codex".into()],
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    write_file(
+        &format!("{source}/SKILL.md"),
+        "---\nname: demo-skill\ndescription: changed\n---\n",
+    );
+    let results = add_skill(InstallOptions {
+        home: home.str(),
+        source_path: source.clone(),
+        target_ids: vec!["claude".into()],
+        force: true,
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    assert!(results.iter().all(|result| result.ok));
+    assert!(results.iter().any(|result| result.target_id == "codex"));
+    let lock = read_lock(&home.str()).await.unwrap();
+    assert_eq!(lock.skills["demo-skill"].targets, vec!["claude", "codex"]);
+    for path in [
+        home.join(&[".claude", "skills", "demo-skill", "SKILL.md"]),
+        home.join(&[".codex", "skills", "demo-skill", "SKILL.md"]),
+    ] {
+        assert!(fs::read_to_string(path).unwrap().contains("changed"));
+    }
+}
+
+#[tokio::test]
+async fn local_replace_drops_failed_old_target_from_lock() {
+    let home = TestHome::new();
+    let source = make_skill(&home, "demo-skill");
+    add_skill(InstallOptions {
+        home: home.str(),
+        source_path: source.clone(),
+        target_ids: vec!["claude".into(), "codex".into()],
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    let codex_dir = home.join(&[".codex", "skills"]);
+    fs::remove_dir_all(&codex_dir).unwrap();
+    fs::write(&codex_dir, "not a directory").unwrap();
+    write_file(
+        &format!("{source}/SKILL.md"),
+        "---\nname: demo-skill\ndescription: changed\n---\n",
+    );
+    let results = add_skill(InstallOptions {
+        home: home.str(),
+        source_path: source,
+        target_ids: vec!["claude".into()],
+        force: true,
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    assert!(results
+        .iter()
+        .any(|result| result.target_id == "codex" && !result.ok));
+    let lock = read_lock(&home.str()).await.unwrap();
+    assert_eq!(lock.skills["demo-skill"].targets, vec!["claude"]);
+    assert!(fs::read_to_string(home.join(&[".claude", "skills", "demo-skill", "SKILL.md"]))
+        .unwrap()
+        .contains("changed"));
+}
+
+#[tokio::test]
+async fn sync_with_changed_source_updates_all_installed_targets_once() {
+    let home = TestHome::new();
+    let source = make_skill(&home, "demo-skill");
+    add_skill(InstallOptions {
+        home: home.str(),
+        source_path: source.clone(),
+        target_ids: vec!["claude".into(), "codex".into()],
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    write_file(
+        &format!("{source}/SKILL.md"),
+        "---\nname: demo-skill\ndescription: synced change\n---\n",
+    );
+    let results = sync_skills(SyncOptions {
+        home: home.str(),
+        target_ids: Some(vec!["claude".into()]),
+        skills: None,
+        check: false,
+    })
+    .await
+    .unwrap();
+    assert!(results.iter().all(|result| result.ok));
+    let mut ids: Vec<String> = results
+        .iter()
+        .map(|result| result.target_id.clone())
+        .collect();
+    ids.sort();
+    assert_eq!(ids, vec!["claude", "codex"]);
+    assert!(results.iter().all(|result| result.drift));
+    for path in [
+        home.join(&[".claude", "skills", "demo-skill", "SKILL.md"]),
+        home.join(&[".codex", "skills", "demo-skill", "SKILL.md"]),
+    ] {
+        assert!(fs::read_to_string(path).unwrap().contains("synced change"));
+    }
+}
+
+#[tokio::test]
 async fn remove_skill_reports_failures_cleans_cache_and_handles_unknown_targets() {
     let home = TestHome::new();
     let cache_root = home.join(&[".skillpack", "cache", "sources", "demo-cache"]);

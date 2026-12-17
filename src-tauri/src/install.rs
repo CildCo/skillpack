@@ -128,8 +128,23 @@ async fn add_skill_unlocked(options: InstallOptions) -> AppResult<Vec<InstallRes
     let mut installed_as: BTreeMap<String, String> = BTreeMap::new();
     let mut installed_paths: BTreeMap<String, String> = BTreeMap::new();
     let targets = all_targets(&config);
-
+    let replacing = existing
+        .as_ref()
+        .map(|item| item.hash != skill.hash)
+        .unwrap_or(false);
+    let mut effective_targets: Vec<String> = Vec::new();
+    if replacing {
+        if let Some(existing_entry) = &existing {
+            effective_targets.extend(existing_entry.targets.iter().cloned());
+        }
+    }
     for target_id in &options.target_ids {
+        if !effective_targets.contains(target_id) {
+            effective_targets.push(target_id.clone());
+        }
+    }
+
+    for target_id in &effective_targets {
         let Some(target) = targets.iter().find(|item| &item.id == target_id) else {
             results.push(InstallResult {
                 target_id: target_id.clone(),
@@ -247,29 +262,38 @@ async fn add_skill_unlocked(options: InstallOptions) -> AppResult<Vec<InstallRes
     }
 
     if !options.dry_run && !successful_targets.is_empty() {
-        let mut merged_targets = existing
-            .as_ref()
-            .map(|entry| entry.targets.clone())
-            .unwrap_or_default();
-        for target in &successful_targets {
-            if !merged_targets.contains(target) {
-                merged_targets.push(target.clone());
+        let (merged_targets, merged_installed_as, merged_installed_paths) = if replacing {
+            (
+                successful_targets.clone(),
+                installed_as.clone(),
+                installed_paths.clone(),
+            )
+        } else {
+            let mut merged_targets = existing
+                .as_ref()
+                .map(|entry| entry.targets.clone())
+                .unwrap_or_default();
+            for target in &successful_targets {
+                if !merged_targets.contains(target) {
+                    merged_targets.push(target.clone());
+                }
             }
-        }
-        let mut merged_installed_as = existing
-            .as_ref()
-            .and_then(|entry| entry.installed_as.clone())
-            .unwrap_or_default();
-        for (target, name) in &installed_as {
-            merged_installed_as.insert(target.clone(), name.clone());
-        }
-        let mut merged_installed_paths = existing
-            .as_ref()
-            .and_then(|entry| entry.installed_paths.clone())
-            .unwrap_or_default();
-        for (target, path) in &installed_paths {
-            merged_installed_paths.insert(target.clone(), path.clone());
-        }
+            let mut merged_installed_as = existing
+                .as_ref()
+                .and_then(|entry| entry.installed_as.clone())
+                .unwrap_or_default();
+            for (target, name) in &installed_as {
+                merged_installed_as.insert(target.clone(), name.clone());
+            }
+            let mut merged_installed_paths = existing
+                .as_ref()
+                .and_then(|entry| entry.installed_paths.clone())
+                .unwrap_or_default();
+            for (target, path) in &installed_paths {
+                merged_installed_paths.insert(target.clone(), path.clone());
+            }
+            (merged_targets, merged_installed_as, merged_installed_paths)
+        };
         let source = options.source.clone().unwrap_or_else(|| LockSource::Local {
             path: options.source_path.clone(),
         });

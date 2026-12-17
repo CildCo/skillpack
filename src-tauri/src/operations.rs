@@ -1,7 +1,7 @@
 use crate::config::load_config;
 use crate::error::{AppError, AppResult};
 use crate::fs_utils::hash_skill_dir;
-use crate::install::{add_skill, InstallOptions};
+use crate::install::{add_skill, inspect_skill, InstallOptions};
 use crate::lockfile::{read_lock, write_lock};
 use crate::process_lock::with_process_lock;
 use crate::targets::{all_targets, resolve_skills_dir, TargetDefinition};
@@ -463,6 +463,50 @@ pub async fn sync_skills(options: SyncOptions) -> AppResult<Vec<SyncResult>> {
             Some(requested) => requested.get(name).cloned().unwrap_or_default(),
             None => legacy_targets.clone(),
         };
+        if !options.check {
+            let source_changed = inspect_skill(&entry.source_path)
+                .await
+                .map(|source| source.hash != entry.hash)
+                .unwrap_or(false);
+            if source_changed {
+                match add_skill(InstallOptions {
+                    home: options.home.clone(),
+                    source_path: entry.source_path.clone(),
+                    source: Some(entry.source.clone()),
+                    target_ids: entry.targets.clone(),
+                    force: true,
+                    dry_run: false,
+                    link: false,
+                    content: None,
+                })
+                .await
+                {
+                    Ok(install_results) => {
+                        for result in install_results {
+                            results.push(SyncResult {
+                                name: name.clone(),
+                                target_id: result.target_id,
+                                ok: result.ok,
+                                message: result.message,
+                                drift: true,
+                            });
+                        }
+                    }
+                    Err(error) => {
+                        for target_id in &entry.targets {
+                            results.push(SyncResult {
+                                name: name.clone(),
+                                target_id: target_id.clone(),
+                                ok: false,
+                                message: error.message.clone(),
+                                drift: true,
+                            });
+                        }
+                    }
+                }
+                continue;
+            }
+        }
         for target_id in requested_targets {
             if !entry.targets.contains(&target_id) {
                 continue;
@@ -492,6 +536,7 @@ pub async fn sync_skills(options: SyncOptions) -> AppResult<Vec<SyncResult>> {
                     } else {
                         "needs sync".to_string()
                     },
+                    drift: !up_to_date,
                 });
                 continue;
             }
@@ -514,6 +559,7 @@ pub async fn sync_skills(options: SyncOptions) -> AppResult<Vec<SyncResult>> {
                             target_id: result.target_id,
                             ok: result.ok,
                             message: result.message,
+                            drift: !up_to_date,
                         });
                     }
                 }
@@ -531,6 +577,7 @@ pub async fn sync_skills(options: SyncOptions) -> AppResult<Vec<SyncResult>> {
                         } else {
                             error.message
                         },
+                        drift: !up_to_date,
                     });
                 }
             }
@@ -548,6 +595,7 @@ pub async fn sync_skills(options: SyncOptions) -> AppResult<Vec<SyncResult>> {
                     target_id: target_id.clone(),
                     ok: false,
                     message: "skill not installed".to_string(),
+                    drift: false,
                 });
             }
         }

@@ -470,6 +470,8 @@ pub struct SyncResult {
     pub target_id: String,
     pub ok: bool,
     pub message: String,
+    #[serde(default)]
+    pub drift: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
