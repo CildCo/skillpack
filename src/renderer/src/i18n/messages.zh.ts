@@ -577,6 +577,7 @@ export const zh: Record<MessageKey, string> = {
   'settings.cacheCleanupDone': '已清理 {count} 个未使用的缓存目录',
   'settings.noUnusedCache': '没有未使用的缓存目录',
   'settings.consistency.issue.emptyTargetList': '锁记录没有目标',
+  'settings.consistency.issue.skillHashMismatch': '已安装文件与锁定哈希不一致',
   'settings.consistency.issue.missingSkillDir': '已安装目录缺失',
   'settings.consistency.issue.notADirectory': '安装路径不是目录',
   'settings.consistency.issue.missingTarget': '目标已不存在',

@@ -1,5 +1,6 @@
 use crate::config::load_config;
 use crate::error::AppResult;
+use crate::fs_utils::hash_skill_dir;
 use crate::lockfile::read_lock;
 use crate::operations::install_dir_for_entry;
 use crate::targets::all_targets;
@@ -83,7 +84,28 @@ pub async fn check_consistency(home: &str) -> AppResult<ConsistencyReport> {
             let target = targets.iter().find(|item| &item.id == target_id);
             match install_dir_for_entry(entry, target_id, target, home, &config) {
                 Some(path) => match fs::metadata(&path).await {
-                    Ok(metadata) if metadata.is_dir() => {}
+                    Ok(metadata) if metadata.is_dir() => match hash_skill_dir(&path).await {
+                        Ok(actual) if actual == entry.hash => {}
+                        Ok(actual) => push_issue(
+                            &mut issues,
+                            "skill-hash-mismatch",
+                            Some(path.clone()),
+                            format!(
+                                "{name}: installed files for {target_id} do not match the lock hash (expected {}, got {})",
+                                &entry.hash[..entry.hash.len().min(12)],
+                                &actual[..actual.len().min(12)]
+                            ),
+                        ),
+                        Err(error) => push_issue(
+                            &mut issues,
+                            "skill-hash-mismatch",
+                            Some(path.clone()),
+                            format!(
+                                "{name}: could not hash installed files for {target_id}: {}",
+                                error.message
+                            ),
+                        ),
+                    },
                     Ok(_) => push_issue(
                         &mut issues,
                         "not-a-directory",

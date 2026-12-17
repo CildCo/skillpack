@@ -606,6 +606,8 @@ export const en = {
   'settings.cacheCleanupDone': 'Cleaned {count} unused cache folders',
   'settings.noUnusedCache': 'No unused cache folders',
   'settings.consistency.issue.emptyTargetList': 'Lock entry has no targets',
+  'settings.consistency.issue.skillHashMismatch':
+    'Installed files do not match the lock hash',
   'settings.consistency.issue.missingSkillDir': 'Installed folder is missing',
   'settings.consistency.issue.notADirectory': 'Installed path is not a folder',
   'settings.consistency.issue.missingTarget': 'Target is no longer configured',

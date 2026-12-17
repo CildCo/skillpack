@@ -702,6 +702,45 @@ async fn consistency_check_detects_leftovers_and_prunes_cache() {
 }
 
 #[tokio::test]
+async fn consistency_detects_skill_hash_mismatch() {
+    let home = TestHome::new();
+    let source = make_skill(&home, "demo-skill");
+    add_skill(InstallOptions {
+        home: home.str(),
+        source_path: source,
+        target_ids: vec!["claude".into(), "codex".into()],
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    write_file(
+        &home.join(&[".claude", "skills", "demo-skill", "SKILL.md"]),
+        "tampered",
+    );
+    let report = check_consistency(&home.str()).await.unwrap();
+    assert!(!report.ok);
+    let issue = report
+        .issues
+        .iter()
+        .find(|issue| issue.kind == "skill-hash-mismatch")
+        .expect("hash mismatch issue");
+    assert!(issue.message.contains("claude"));
+    sync_skills(SyncOptions {
+        home: home.str(),
+        target_ids: Some(vec!["claude".into()]),
+        skills: None,
+        check: false,
+    })
+    .await
+    .unwrap();
+    let repaired = check_consistency(&home.str()).await.unwrap();
+    assert!(!repaired
+        .issues
+        .iter()
+        .any(|issue| issue.kind == "skill-hash-mismatch"));
+}
+
+#[tokio::test]
 async fn hook_uninstall_reports_corrupt_settings() {
     let home = TestHome::new();
     let settings_path = home.join(&[".claude", "settings.json"]);

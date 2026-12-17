@@ -76,6 +76,7 @@ const ACTIVE_SECTION_KEY = 'skillpack.settings.section';
 
 const ISSUE_KEYS: Record<string, MessageKey> = {
   'empty-target-list': 'settings.consistency.issue.emptyTargetList',
+  'skill-hash-mismatch': 'settings.consistency.issue.skillHashMismatch',
   'missing-skill-dir': 'settings.consistency.issue.missingSkillDir',
   'not-a-directory': 'settings.consistency.issue.notADirectory',
   'missing-target': 'settings.consistency.issue.missingTarget',
