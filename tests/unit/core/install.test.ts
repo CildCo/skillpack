@@ -274,6 +274,79 @@ describe('addSkill', () => {
     expect(lock.skills['demo-skill'].targets).toEqual(['claude']);
   });
 
+  it('keeps a foreign same-name skill when replacing a renamed install', async () => {
+    const home = makeTempHome();
+    const first = makeSkill(home, 'shared-name');
+    await addSkill({ home, sourcePath: first, targetIds: ['claude'] });
+    const foreignPath = join(
+      home,
+      '.claude',
+      'skills',
+      'shared-name',
+      'SKILL.md',
+    );
+    const foreignBefore = readFileSync(foreignPath, 'utf8');
+
+    const second = join(home, 'other', 'shared-name');
+    mkdirSync(second, { recursive: true });
+    writeFileSync(
+      join(second, 'SKILL.md'),
+      '---\nname: shared-name\ndescription: other\n---\n',
+    );
+    const firstOther = await addSkill({
+      home,
+      sourcePath: second,
+      targetIds: ['claude'],
+      force: true,
+    });
+    const installName = firstOther[0].installName as string;
+    expect(firstOther[0].renamed).toBe(true);
+    expect(installName).not.toBe('shared-name');
+
+    writeFileSync(
+      join(second, 'SKILL.md'),
+      '---\nname: shared-name\ndescription: other changed\n---\n',
+    );
+    const replaced = await addSkill({
+      home,
+      sourcePath: second,
+      targetIds: ['claude'],
+      force: true,
+    });
+    expect(replaced[0].ok).toBe(true);
+    expect(replaced[0].installName).toBe(installName);
+    expect(replaced[0].renamed).toBe(true);
+    expect(readFileSync(foreignPath, 'utf8')).toBe(foreignBefore);
+    expect(
+      readFileSync(
+        join(home, '.claude', 'skills', installName, 'SKILL.md'),
+        'utf8',
+      ),
+    ).toContain('other changed');
+  });
+
+  it('repairs a tampered copy in place when the source hash is unchanged', async () => {
+    const home = makeTempHome();
+    const source = makeSkill(home);
+    await addSkill({ home, sourcePath: source, targetIds: ['claude'] });
+    const installedPath = join(
+      home,
+      '.claude',
+      'skills',
+      'demo-skill',
+      'SKILL.md',
+    );
+    writeFileSync(installedPath, 'tampered');
+    await syncSkills({
+      home,
+      skills: [{ name: 'demo-skill', targetIds: ['claude'] }],
+    });
+    expect(readdirSync(join(home, '.claude', 'skills'))).toEqual([
+      'demo-skill',
+    ]);
+    expect(readFileSync(installedPath, 'utf8')).toContain('description: demo');
+  });
+
   it('syncs all installed targets when the local source hash changed', async () => {
     const home = makeTempHome();
     const source = makeSkill(home);

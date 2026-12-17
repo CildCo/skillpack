@@ -24,6 +24,22 @@ async function pathExists(path: string): Promise<boolean> {
   }
 }
 
+function previousInstallName(
+  existing: NonNullable<Awaited<ReturnType<typeof readLock>>['skills'][string]>,
+  targetId: string,
+): string | undefined {
+  const recorded = existing.installedAs?.[targetId];
+  if (recorded) return recorded;
+  const recordedPath = existing.installedPaths?.[targetId];
+  if (!recordedPath) return undefined;
+  const name = recordedPath
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter(Boolean)
+    .pop();
+  return name || undefined;
+}
+
 export async function inspectSkill(sourcePath: string): Promise<SkillSource> {
   const manifest = await validateSkillDir(sourcePath);
   return {
@@ -103,17 +119,23 @@ async function addSkillUnlocked(
       });
       continue;
     }
-    const replace =
-      Boolean(options.force) &&
-      existing !== undefined &&
-      existing.hash !== skill.hash;
-    const { installName, renamed } = await resolveInstallName(
-      skillsDir,
-      skill.name,
-      skill.hash,
-      identity,
-      replace,
-    );
+    let installName: string;
+    let renamed: boolean;
+    const previous =
+      options.force && existing
+        ? previousInstallName(existing, targetId)
+        : undefined;
+    if (previous) {
+      installName = previous;
+      renamed = previous !== skill.name;
+    } else {
+      ({ installName, renamed } = await resolveInstallName(
+        skillsDir,
+        skill.name,
+        skill.hash,
+        identity,
+      ));
+    }
     const destination = join(skillsDir, installName);
     const alreadyInstalled =
       existing?.hash === skill.hash && existing.targets.includes(targetId);

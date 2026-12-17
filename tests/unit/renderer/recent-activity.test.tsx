@@ -32,6 +32,16 @@ describe('RecentActivity', () => {
         },
       },
       {
+        time: '2026-12-17T00:00:02.5Z',
+        level: 'warn',
+        event: 'agents.probe.issue',
+        data: {
+          agentId: 'claude',
+          errorKind: 'timeout',
+          error: 'version check timed out',
+        },
+      },
+      {
         time: '2026-12-17T00:00:02Z',
         level: 'info',
         event: 'registry.refresh',
@@ -49,6 +59,11 @@ describe('RecentActivity', () => {
     renderWithI18n(<RecentActivity />, 'en');
     expect(await screen.findByText(/Registry refresh/)).toBeInTheDocument();
     expect(screen.getByText(/3 entries/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Agent issue on claude: timeout version check timed out',
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/content check blocked the installation/),
     ).toBeInTheDocument();

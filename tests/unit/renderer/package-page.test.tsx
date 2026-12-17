@@ -729,6 +729,39 @@ describe('PackagePage components', () => {
     ).toBeDisabled();
   });
 
+  it('re-opens content confirmation when retrying a failed risky install', async () => {
+    const registryInstall = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('fetch failed: network down'));
+    mockApi({
+      registryIndex: vi.fn().mockResolvedValue({
+        schemaVersion: 4,
+        generatedAt: 'x',
+        registryUrl: 'https://example.test/index.json',
+        entries: [makeRiskyEntry()],
+      }),
+      registryInstall,
+    });
+    renderPage();
+    const install = await screen.findByRole('button', {
+      name: 'Install selected',
+    });
+    await waitFor(() => expect(install).not.toBeDisabled());
+    fireEvent.click(install);
+    let dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', {
+        name: 'I understand and still want to install',
+      }),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    fireEvent.click(retry);
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Before you install')).toBeInTheDocument();
+    expect(registryInstall).toHaveBeenCalledTimes(1);
+  });
+
   it('re-prompts for content confirmation after a failed install attempt', async () => {
     mockApi({
       registryIndex: vi.fn().mockResolvedValue({

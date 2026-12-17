@@ -405,6 +405,14 @@ export function PackagePage() {
     }
   };
 
+  const startInstall = () => {
+    if (needsContentConfirmation && !contentAcknowledged) {
+      setContentDialogOpen(true);
+      return;
+    }
+    void install(contentAcknowledged);
+  };
+
   const transportLabel = (transport?: string) => {
     if (!transport) return '';
     return t(`install.transport.${transport}` as MessageKey);
@@ -1091,13 +1099,7 @@ export function PackagePage() {
                   selectedSkills.length === 0 ||
                   (risky && !confirmed)
                 }
-                onClick={() => {
-                  if (needsContentConfirmation && !contentAcknowledged) {
-                    setContentDialogOpen(true);
-                    return;
-                  }
-                  void install(contentAcknowledged);
-                }}
+                onClick={startInstall}
               >
                 {busy ? (
                   <Loader2
@@ -1120,7 +1122,7 @@ export function PackagePage() {
           failure={failure}
           onRetry={() => {
             setFailure(null);
-            void install(contentAcknowledged);
+            startInstall();
           }}
           onAction={(action) => {
             setFailure(null);
@@ -1133,7 +1135,7 @@ export function PackagePage() {
             } else if (action === 'install.action.mirror') {
               navigate('/settings');
             } else if (action === 'install.action.otherSource') {
-              void install(contentAcknowledged);
+              startInstall();
             }
           }}
           onClose={() => setFailure(null)}

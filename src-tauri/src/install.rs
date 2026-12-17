@@ -5,7 +5,7 @@ use crate::lockfile::{read_lock, write_lock};
 use crate::manifest::validate_skill_dir;
 use crate::process_lock::with_process_lock;
 use crate::targets::{all_targets, resolve_skills_dir};
-use crate::types::{ContentProfile, InstallResult, LockSource, SkillSource};
+use crate::types::{ContentProfile, InstallResult, LockEntry, LockSource, SkillSource};
 use crate::util::now_iso;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -49,11 +49,7 @@ async fn resolve_install_name(
     skill_name: &str,
     hash: &str,
     source_key: &str,
-    replace: bool,
 ) -> AppResult<(String, bool)> {
-    if replace {
-        return Ok((skill_name.to_string(), false));
-    }
     let destination = Path::new(skills_dir).join(skill_name);
     if !path_exists(&destination).await {
         return Ok((skill_name.to_string(), false));
@@ -63,6 +59,24 @@ async fn resolve_install_name(
         return Ok((skill_name.to_string(), false));
     }
     Ok((format!("{skill_name}--{}", short_hash(source_key)), true))
+}
+
+fn previous_install_name(existing: Option<&LockEntry>, target_id: &str) -> Option<String> {
+    let entry = existing?;
+    if let Some(name) = entry
+        .installed_as
+        .as_ref()
+        .and_then(|map| map.get(target_id))
+        .filter(|name| !name.is_empty())
+    {
+        return Some(name.clone());
+    }
+    let recorded = entry
+        .installed_paths
+        .as_ref()
+        .and_then(|map| map.get(target_id))?;
+    let name = Path::new(recorded).file_name().and_then(|value| value.to_str())?;
+    (!name.is_empty()).then(|| name.to_string())
 }
 
 async fn materialize(source_dir: &str, destination: &str, mode: &str) -> AppResult<String> {
@@ -176,9 +190,19 @@ async fn add_skill_unlocked(options: InstallOptions) -> AppResult<Vec<InstallRes
             });
             continue;
         }
-        let replace = options.force && existing.is_some();
-        let (install_name, renamed) =
-            resolve_install_name(&skills_dir, &skill.name, &skill.hash, &identity, replace).await?;
+        let (install_name, renamed) = match options
+            .force
+            .then(|| previous_install_name(existing.as_ref(), &target_id))
+            .flatten()
+        {
+            Some(previous) => {
+                let renamed = previous != skill.name;
+                (previous, renamed)
+            }
+            None => {
+                resolve_install_name(&skills_dir, &skill.name, &skill.hash, &identity).await?
+            }
+        };
         let destination = Path::new(&skills_dir).join(&install_name);
         let already_installed = existing
             .as_ref()

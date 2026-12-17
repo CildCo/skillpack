@@ -3,7 +3,7 @@ use crate::registry_install::relative_to_package;
 use crate::types::{RegistryEntry, RegistryIndex, SkillContentResult};
 use crate::util::random_suffix;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Component, Path};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -12,6 +12,30 @@ const MAX_BYTES: usize = 512 * 1024;
 fn cache() -> &'static Mutex<HashMap<String, String>> {
     static CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn valid_relative_path(path: &str, allow_empty: bool) -> bool {
+    if path.is_empty() {
+        return allow_empty;
+    }
+    if path.starts_with('/')
+        || path.starts_with('\\')
+        || path.contains('\\')
+        || path.contains(':')
+    {
+        return false;
+    }
+    let mut components = 0;
+    for component in Path::new(path).components() {
+        match component {
+            Component::Normal(_) => components += 1,
+            _ => return false,
+        }
+    }
+    components > 0
+        && path
+            .split('/')
+            .all(|part| !part.is_empty() && part != "." && part != "..")
 }
 
 fn valid_repo(repo: &str) -> bool {
@@ -160,12 +184,7 @@ async fn read_skill_content_inner(
             error: Some("invalid source".to_string()),
         };
     }
-    let segments: Vec<&str> = skill
-        .path
-        .split('/')
-        .filter(|part| !part.is_empty())
-        .collect();
-    if segments.is_empty() || segments.iter().any(|part| *part == "." || *part == "..") {
+    if !valid_relative_path(&skill.path, false) {
         return SkillContentResult {
             text: None,
             error: Some("invalid skill path".to_string()),
@@ -173,10 +192,7 @@ async fn read_skill_content_inner(
     }
     let relative = relative_to_package(&skill.path, &entry.source.path);
     let relative = relative.trim_matches('/').to_string();
-    if relative
-        .split('/')
-        .any(|part| part == "." || part == ".." || (part.is_empty() && !relative.is_empty()))
-    {
+    if !valid_relative_path(&relative, true) {
         return SkillContentResult {
             text: None,
             error: Some("invalid skill path".to_string()),

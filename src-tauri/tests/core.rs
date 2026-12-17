@@ -464,6 +464,77 @@ async fn local_replace_updates_all_installed_targets_and_lock() {
 }
 
 #[tokio::test]
+async fn local_replace_keeps_foreign_same_name_skill_and_updates_renamed_target() {
+    let home = TestHome::new();
+    let first = make_skill(&home, "shared-name");
+    add_skill(InstallOptions {
+        home: home.str(),
+        source_path: first,
+        target_ids: vec!["claude".into()],
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    let foreign_path = home.join(&[".claude", "skills", "shared-name", "SKILL.md"]);
+    let foreign_before = fs::read_to_string(&foreign_path).unwrap();
+
+    let second = home.join(&["other", "shared-name"]);
+    write_file(
+        &format!("{second}/SKILL.md"),
+        "---\nname: shared-name\ndescription: other\n---\n",
+    );
+    let first_other = add_skill(InstallOptions {
+        home: home.str(),
+        source_path: second.clone(),
+        target_ids: vec!["claude".into()],
+        force: true,
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    let renamed_name = first_other[0]
+        .install_name
+        .clone()
+        .expect("renamed install name");
+    assert_ne!(renamed_name, "shared-name");
+    assert_eq!(first_other[0].renamed, Some(true));
+
+    write_file(
+        &format!("{second}/SKILL.md"),
+        "---\nname: shared-name\ndescription: other changed\n---\n",
+    );
+    let replaced = add_skill(InstallOptions {
+        home: home.str(),
+        source_path: second,
+        target_ids: vec!["claude".into()],
+        force: true,
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    assert!(replaced[0].ok);
+    assert_eq!(replaced[0].install_name.as_deref(), Some(renamed_name.as_str()));
+    assert_eq!(replaced[0].renamed, Some(true));
+    assert_eq!(fs::read_to_string(&foreign_path).unwrap(), foreign_before);
+    assert!(fs::read_to_string(home.join(&[
+        ".claude",
+        "skills",
+        &renamed_name,
+        "SKILL.md"
+    ]))
+    .unwrap()
+    .contains("other changed"));
+    let lock = read_lock(&home.str()).await.unwrap();
+    assert_eq!(
+        lock.skills
+            .keys()
+            .filter(|key| key.starts_with("shared-name"))
+            .count(),
+        2
+    );
+}
+
+#[tokio::test]
 async fn local_replace_drops_failed_old_target_from_lock() {
     let home = TestHome::new();
     let source = make_skill(&home, "demo-skill");
@@ -1801,6 +1872,23 @@ async fn skill_content_reads_from_source_cache_and_archive() {
     .unwrap();
     let cached = read_skill_content(Some(&index), &home.str(), "qa-suite", "alpha-id").await;
     assert_eq!(cached.text.as_deref(), Some("# Alpha from cache"));
+    for bad_path in [
+        "/abs/skills/alpha",
+        "C:/Users/evil/skills/alpha",
+        "suite/../escape",
+        "suite\\..\\escape",
+    ] {
+        let mut tampered = index.clone();
+        tampered.entries[0].skills[0].path = bad_path.to_string();
+        let rejected =
+            read_skill_content(Some(&tampered), &home.str(), "qa-suite", "alpha-id").await;
+        assert_eq!(rejected.text, None, "path must be rejected: {bad_path}");
+        assert_eq!(
+            rejected.error.as_deref(),
+            Some("invalid skill path"),
+            "path must be rejected: {bad_path}"
+        );
+    }
 
     fs::remove_dir_all(&cache_dir).unwrap();
     let archive = home.join(&["qa-skills-archive.tar.gz"]);
