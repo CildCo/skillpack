@@ -343,7 +343,7 @@ pub async fn update_package(options: UpdatePackageOptions) -> AppResult<UpdatePa
         return Err(AppError::conflict("content confirmation required"));
     }
     if content_would_block(entry.content.as_ref(), &config.content.fail_on) {
-        return Err(AppError::environment(
+        return Err(AppError::content_blocked(
             "content check blocked the update",
         ));
     }

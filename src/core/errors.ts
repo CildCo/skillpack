@@ -7,7 +7,8 @@ export class SkillpackError extends Error {
       | 'PERMISSION'
       | 'INVALID_SKILL'
       | 'CONFLICT'
-      | 'AUDIT',
+      | 'AUDIT'
+      | 'CONTENT_BLOCKED',
   ) {
     super(message);
     this.name = 'SkillpackError';

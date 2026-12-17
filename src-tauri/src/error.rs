@@ -1,3 +1,4 @@
+use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 use std::fmt;
 
@@ -38,6 +39,10 @@ impl AppError {
     pub fn permission(message: impl Into<String>) -> Self {
         Self::new(message, "PERMISSION")
     }
+
+    pub fn content_blocked(message: impl Into<String>) -> Self {
+        Self::new(message, "CONTENT_BLOCKED")
+    }
 }
 
 impl fmt::Display for AppError {
@@ -53,7 +58,10 @@ impl Serialize for AppError {
     where
         S: Serializer,
     {
-        serializer.serialize_str(&self.message)
+        let mut state = serializer.serialize_struct("AppError", 2)?;
+        state.serialize_field("message", &self.message)?;
+        state.serialize_field("code", &self.code)?;
+        state.end()
     }
 }
 
@@ -88,3 +96,22 @@ impl From<url::ParseError> for AppError {
 }
 
 pub type AppResult<T> = Result<T, AppError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serializes_message_and_code() {
+        let value = serde_json::to_value(AppError::content_blocked("blocked")).unwrap();
+        assert_eq!(value["message"], "blocked");
+        assert_eq!(value["code"], "CONTENT_BLOCKED");
+    }
+
+    #[test]
+    fn content_blocked_uses_stable_code() {
+        let error = AppError::content_blocked("content check blocked the installation");
+        assert_eq!(error.code, "CONTENT_BLOCKED");
+        assert_eq!(error.message, "content check blocked the installation");
+    }
+}

@@ -421,7 +421,7 @@ pub async fn skills_add(state: State<'_, AppState>, payload: Value) -> AppResult
         let config = load_config(&state.home).await?;
         let content = check_content(&source_path, &ScanOptions::default()).await?;
         if content_would_block(Some(&content), &config.content.fail_on) {
-            return Err(AppError::environment(
+            return Err(AppError::content_blocked(
                 "content check blocked the installation",
             ));
         }
@@ -1388,7 +1388,7 @@ pub async fn registry_install(
         };
         let config = load_config(&state.home).await?;
         if content_would_block(entry.content.as_ref(), &config.content.fail_on) {
-            return Err(AppError::environment(
+            return Err(AppError::content_blocked(
                 "content check blocked the installation",
             ));
         }
