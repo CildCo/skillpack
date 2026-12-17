@@ -12,8 +12,8 @@ The app ships with a bundled index for offline use. When an official repository 
 - The full index is downloaded only when you explicitly refresh.
 - Checks use ETag where supported and are stored per source URL; ETags are never reused across different hosts.
 - Cached index and metadata are tied to their canonical source URL and validated against the stored index hash; a mismatch falls back to the bundled index.
-- Official GitHub index requests try `raw.githubusercontent.com` first and fall back to the jsDelivr mirror when the primary source is unavailable or times out. Custom index URLs are not rewritten automatically.
-- Metadata checks use a 20-second total timeout; full index refreshes allow up to 120 seconds, a 15-second connect timeout, and a 30-second idle read timeout, with a 16 MB response cap.
+- Official GitHub index requests try `raw.githubusercontent.com` and the jsDelivr mirror concurrently, using whichever responds first, so a slow or unavailable primary source does not block refreshes. Custom index URLs are not rewritten automatically.
+- Metadata checks use a 6-second total timeout per source; full index refreshes allow up to 120 seconds, a 15-second connect timeout, and a 30-second idle read timeout, with a 16 MB response cap.
 - The app does not require a network connection at startup.
 
 ## Installing and updating

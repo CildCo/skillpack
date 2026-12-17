@@ -33,9 +33,9 @@ struct FetchLimits {
 }
 
 const META_LIMITS: FetchLimits = FetchLimits {
-    connect: Duration::from_secs(10),
-    idle: Duration::from_secs(10),
-    total: Duration::from_secs(20),
+    connect: Duration::from_secs(5),
+    idle: Duration::from_secs(5),
+    total: Duration::from_secs(6),
     max_bytes: MAX_META_BYTES,
 };
 
@@ -656,6 +656,19 @@ async fn fetch_text_candidate(
     Ok(FetchOutcome::Success { text, etag })
 }
 
+fn candidate_attempts(
+    requests: Vec<(String, Option<String>)>,
+    limits: FetchLimits,
+) -> impl futures_util::Stream<Item = (String, AppResult<FetchOutcome>)> {
+    let concurrency = requests.len().max(1);
+    futures_util::stream::iter(requests)
+        .map(move |(url, etag)| async move {
+            let outcome = fetch_text_candidate(&url, etag.as_deref(), limits).await;
+            (url, outcome)
+        })
+        .buffer_unordered(concurrency)
+}
+
 fn assert_url(url: &str) -> AppResult<()> {
     let parsed = url::Url::parse(url)?;
     if parsed.scheme() == "https" {
@@ -723,6 +736,9 @@ fn is_update_available(local: Option<&IndexMeta>, remote: &RemoteMetaSummary) ->
     match local {
         None => true,
         Some(local) => {
+            if remote.generated_at < local.generated_at {
+                return false;
+            }
             local.index_hash != remote.index_hash || local.generated_at != remote.generated_at
         }
     }
@@ -787,20 +803,27 @@ async fn fetch_and_store_index_meta(
     config: &SkillpackConfig,
     index: &RegistryIndex,
 ) -> AppResult<IndexMeta> {
-    let candidates =
-        meta_request_candidates(config, &index.registry_url, allow_registry_mirror(config));
+    let requests: Vec<(String, Option<String>)> = meta_request_candidates(
+        config,
+        &index.registry_url,
+        allow_registry_mirror(config),
+    )
+    .into_iter()
+    .filter(|candidate| assert_url(candidate).is_ok())
+    .map(|candidate| (candidate, None))
+    .collect();
+    let mut attempts = candidate_attempts(requests, META_LIMITS);
     let mut meta: Option<IndexMeta> = None;
-    for candidate in candidates {
-        if assert_url(&candidate).is_err() {
-            continue;
-        }
-        if let Ok(FetchOutcome::Success { text, .. }) =
-            fetch_text_candidate(&candidate, None, META_LIMITS).await
-        {
+    while let Some((_candidate, outcome)) = attempts.next().await {
+        if let Ok(FetchOutcome::Success { text, .. }) = outcome {
             if text.len() <= MAX_META_BYTES {
                 if let Ok(parsed) = parse_meta(&text) {
-                    meta = Some(parsed);
-                    break;
+                    // A CDN branch cache can lag behind the freshly downloaded index;
+                    // ignore mismatched metadata and derive it from the index below.
+                    if parsed.generated_at == index.generated_at {
+                        meta = Some(parsed);
+                        break;
+                    }
                 }
             }
         }
@@ -1077,6 +1100,7 @@ pub async fn refresh_registry(home: &str, config: &SkillpackConfig) -> AppResult
     let candidates = registry_candidates(&url, allow_registry_mirror(config));
     let cached = read_registry_cache_for(home, config).await?;
     let mut errors: Vec<String> = Vec::new();
+    let mut requests: Vec<(String, Option<String>)> = Vec::new();
     for candidate in &candidates {
         if let Err(error) = assert_url(candidate) {
             errors.push(format!("{}: {}", source_label(candidate), error.message));
@@ -1094,28 +1118,47 @@ pub async fn refresh_registry(home: &str, config: &SkillpackConfig) -> AppResult
                         == candidate.as_str()
             })
             .and_then(|meta| meta.etag.clone());
-        match fetch_text_candidate(candidate, etag.as_deref(), INDEX_LIMITS).await {
+        requests.push((candidate.clone(), etag));
+    }
+    let mut attempts = candidate_attempts(requests, INDEX_LIMITS);
+    let mut saw_stale = false;
+    while let Some((candidate, outcome)) = attempts.next().await {
+        match outcome {
             Ok(FetchOutcome::NotModified) => {
                 if let Some(index) = cached.index.clone() {
                     return Ok(index);
                 }
-                errors.push(format!("{}: not modified but no cached index", source_label(candidate)));
+                errors.push(format!(
+                    "{}: not modified but no cached index",
+                    source_label(&candidate)
+                ));
             }
             Ok(FetchOutcome::Success { text, etag }) => {
                 let index = match parse_registry_index(&text, &url) {
                     Ok(index) => index,
                     Err(error) => {
-                        errors.push(format!("{}: {}", source_label(candidate), error.message));
+                        errors.push(format!("{}: {}", source_label(&candidate), error.message));
                         continue;
                     }
                 };
+                if let Some(cached_index) = cached.index.as_ref() {
+                    if index.generated_at < cached_index.generated_at {
+                        saw_stale = true;
+                        errors.push(format!(
+                            "{}: stale index ({})",
+                            source_label(&candidate),
+                            index.generated_at
+                        ));
+                        continue;
+                    }
+                }
                 let index_hash = derive_index_meta(&index).index_hash;
                 let meta = RegistryMeta {
                     source_url: url.clone(),
                     fetched_at: Some(now_iso()),
                     etag,
                     index_hash: Some(index_hash),
-                    fetched_via: Some(candidate.clone()),
+                    fetched_via: Some(candidate),
                 };
                 write_registry_cache(home, &index, &meta).await?;
                 let stored_meta = fetch_and_store_index_meta(home, config, &index).await?;
@@ -1138,8 +1181,13 @@ pub async fn refresh_registry(home: &str, config: &SkillpackConfig) -> AppResult
                 return Ok(index);
             }
             Err(error) => {
-                errors.push(format!("{}: {}", source_label(candidate), error.message));
+                errors.push(format!("{}: {}", source_label(&candidate), error.message));
             }
+        }
+    }
+    if saw_stale {
+        if let Some(index) = cached.index.clone() {
+            return Ok(index);
         }
     }
     Err(AppError::environment(format!(
@@ -1262,6 +1310,74 @@ mod tests {
         .await;
         assert!(error.is_err());
         let _ = server.await;
+    }
+
+    #[test]
+    fn ignores_stale_remote_metadata_for_update_checks() {
+        let local = parse_meta(&format!(
+            r#"{{"schemaVersion":1,"generatedAt":"2026-12-17T09:01:23.983Z","entryCount":792,"tierCounts":{{}},"sources":[],"indexHash":"{}","indexUrl":"https://example.test/index.json"}}"#,
+            "a".repeat(64)
+        ))
+        .unwrap();
+        let stale = RemoteMetaSummary {
+            generated_at: "2026-12-16T02:46:56.586Z".to_string(),
+            entry_count: 702,
+            index_hash: "b".repeat(64),
+        };
+        let fresh = RemoteMetaSummary {
+            generated_at: "2026-12-18T00:00:00.000Z".to_string(),
+            entry_count: 800,
+            index_hash: "c".repeat(64),
+        };
+        assert!(!is_update_available(Some(&local), &stale));
+        assert!(is_update_available(Some(&local), &fresh));
+    }
+
+    #[tokio::test]
+    async fn concurrent_candidates_use_fast_mirror_while_primary_stalls() {
+        use futures_util::StreamExt;
+        let slow_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let slow_addr = slow_listener.local_addr().unwrap();
+        let slow_server = tokio::spawn(async move {
+            let (mut socket, _) = slow_listener.accept().await.unwrap();
+            let mut buffer = [0u8; 1024];
+            let _ = socket.read(&mut buffer).await;
+            tokio::time::sleep(Duration::from_millis(600)).await;
+            let _ = socket
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nslow")
+                .await;
+        });
+        let fast_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let fast_addr = fast_listener.local_addr().unwrap();
+        let fast_server = tokio::spawn(async move {
+            let (mut socket, _) = fast_listener.accept().await.unwrap();
+            let mut buffer = [0u8; 1024];
+            let _ = socket.read(&mut buffer).await;
+            socket
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nfast")
+                .await
+                .unwrap();
+        });
+        let started = Instant::now();
+        let slow_url = format!("http://{slow_addr}/index.json");
+        let fast_url = format!("http://{fast_addr}/index.json");
+        let mut attempts = candidate_attempts(
+            vec![(slow_url, None), (fast_url.clone(), None)],
+            local_limits(64, 2000),
+        );
+        let (candidate, outcome) = attempts.next().await.unwrap();
+        let elapsed = started.elapsed();
+        match outcome.unwrap() {
+            FetchOutcome::Success { text, .. } => assert_eq!(text, "fast"),
+            FetchOutcome::NotModified => panic!("unexpected not modified"),
+        }
+        assert_eq!(candidate, fast_url);
+        assert!(
+            elapsed < Duration::from_millis(400),
+            "fallback waited for slow primary: {elapsed:?}"
+        );
+        slow_server.abort();
+        let _ = fast_server.await;
     }
 
     #[tokio::test]
