@@ -15,7 +15,6 @@ import { CommandPalette } from './components/CommandPalette';
 import { Skeleton } from './components/Skeleton';
 import { useHotkeys } from './hooks/useHotkeys';
 import { useTheme } from './hooks/useTheme';
-import { onOpenSettingsRequest } from './settings-events';
 import { I18nProvider } from './i18n';
 import { AddSkill } from './pages/AddSkill';
 import { Agents } from './pages/Agents';
@@ -26,6 +25,7 @@ import { Favorites } from './pages/Favorites';
 import { PackagePage } from './pages/PackagePage';
 import { SettingsDialog } from './pages/Settings';
 import { Skills } from './pages/Skills';
+import { onOpenSettingsRequest } from './settings-events';
 
 function SettingsRedirect({ onOpen }: { onOpen: () => void }) {
   const navigate = useNavigate();

@@ -503,12 +503,14 @@ describe('Skills (installed packages)', () => {
     mockApi({ listPackages: vi.fn().mockResolvedValue(data) });
     renderSkills();
     await screen.findByText('ponytail');
-    fireEvent.click(screen.getByRole('button', { name: 'View ponytail details' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'View ponytail details' }),
+    );
     const detail = await screen.findByRole('dialog');
-    fireEvent.click(within(detail).getByRole('button', { name: 'Sync package' }));
-    expect(
-      await screen.findByText(/will be overwritten/),
-    ).toBeInTheDocument();
+    fireEvent.click(
+      within(detail).getByRole('button', { name: 'Sync package' }),
+    );
+    expect(await screen.findByText(/will be overwritten/)).toBeInTheDocument();
     expect(window.skillpack.sync).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Sync' }));
     await waitFor(() => expect(window.skillpack.sync).toHaveBeenCalled());
@@ -521,9 +523,7 @@ describe('Skills (installed packages)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'View beta details' }));
     const detail = await screen.findByRole('dialog');
     fireEvent.click(within(detail).getByRole('button', { name: 'Sync' }));
-    expect(
-      await screen.findByText(/will be overwritten/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/will be overwritten/)).toBeInTheDocument();
     expect(window.skillpack.sync).not.toHaveBeenCalled();
   });
 

@@ -1091,20 +1091,25 @@ export const zh: Record<MessageKey, string> = {
   'activity.event.registryRefresh': '已刷新商店（{entries} 条）',
   'activity.event.registryCheckUpdateAvailable': '商店有更新（{entries} 条）',
   'activity.event.registryCheckUpdate': '已检查商店更新',
-  'activity.event.registryInstall': '安装包（成功 {ok}，失败 {failed}，来源 {transport}）',
+  'activity.event.registryInstall':
+    '安装包（成功 {ok}，失败 {failed}，来源 {transport}）',
   'activity.event.registryComponents': '更新包组件（{files} 个文件）',
   'activity.event.skillsAdd': '添加本地技能（{ok} 个目标，{mode}）',
   'activity.event.skillsRemove': '移除技能 {name}（{removed} 个目标）',
   'activity.event.skillsSync': '同步技能（成功 {ok}，覆盖本地修改 {drift}）',
   'activity.event.skillsUpdate': '更新包（更新 {updated}，失败 {failed}）',
   'activity.event.skillsVerify': '验证 {skill}（{target}）：{status}{cached}',
-  'activity.event.contentChecked': '内容检查：{name}（需复查 {review}，关注 {notice}）',
+  'activity.event.contentChecked':
+    '内容检查：{name}（需复查 {review}，关注 {notice}）',
   'activity.event.contentPersist': '无法保存 {name} 的检查结果',
-  'activity.event.agentsProbe': '检测 Agent（可用 {available}，冲突 {conflicts}，{ms} ms）',
-  'activity.event.agentsProbeIssue': 'Agent 探测异常（{target}）：{kind} {error}',
+  'activity.event.agentsProbe':
+    '检测 Agent（可用 {available}，冲突 {conflicts}，{ms} ms）',
+  'activity.event.agentsProbeIssue':
+    'Agent 探测异常（{target}）：{kind} {error}',
   'activity.event.agentsLatestVersions': '检查最新版本（{count}）',
   'activity.event.configSet': '设置已保存（主题：{theme}）',
-  'activity.event.configImport': '导入设置（新增 {added}，修改 {changed}，移除 {removed}）',
+  'activity.event.configImport':
+    '导入设置（新增 {added}，修改 {changed}，移除 {removed}）',
   'activity.event.configExport': '导出设置',
   'activity.event.configReset': '重置设置',
   'activity.event.favoritesSet': '收藏已更新（{count}）',

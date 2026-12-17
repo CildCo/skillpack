@@ -12,8 +12,8 @@ import type { RegistryEntry } from '../../../src/core/types.js';
 import { resetInstalledStore } from '../../../src/renderer/src/installed-store';
 import { PackagePage } from '../../../src/renderer/src/pages/PackagePage';
 import { clearRegistryIndex } from '../../../src/renderer/src/registry-store';
-import { clearRegistryTranslations } from '../../../src/renderer/src/translation-store';
 import { onOpenSettingsRequest } from '../../../src/renderer/src/settings-events';
+import { clearRegistryTranslations } from '../../../src/renderer/src/translation-store';
 import { renderWithI18n } from './render';
 
 const contentSummary = {
@@ -658,14 +658,11 @@ describe('PackagePage components', () => {
         registryUrl: 'https://example.test/index.json',
         entries: [riskyEntry],
       }),
-      registryInstall: vi
-        .fn()
-        .mockRejectedValue(
-          Object.assign(
-            new Error('content check blocked the installation'),
-            { code: 'CONTENT_BLOCKED' },
-          ),
-        ),
+      registryInstall: vi.fn().mockRejectedValue(
+        Object.assign(new Error('content check blocked the installation'), {
+          code: 'CONTENT_BLOCKED',
+        }),
+      ),
     });
     const opened = vi.fn();
     const off = onOpenSettingsRequest(opened);
@@ -740,14 +737,11 @@ describe('PackagePage components', () => {
         registryUrl: 'https://example.test/index.json',
         entries: [makeRiskyEntry()],
       }),
-      registryInstall: vi
-        .fn()
-        .mockRejectedValue(
-          Object.assign(
-            new Error('content check blocked the installation'),
-            { code: 'CONTENT_BLOCKED' },
-          ),
-        ),
+      registryInstall: vi.fn().mockRejectedValue(
+        Object.assign(new Error('content check blocked the installation'), {
+          code: 'CONTENT_BLOCKED',
+        }),
+      ),
     });
     renderPage();
     const install = await screen.findByRole('button', {

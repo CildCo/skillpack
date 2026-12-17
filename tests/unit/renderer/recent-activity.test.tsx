@@ -25,7 +25,10 @@ describe('RecentActivity', () => {
         data: {
           channel: 'registry:install',
           code: 'CONTENT_BLOCKED',
-          error: { name: 'Error', message: 'content check blocked the installation' },
+          error: {
+            name: 'Error',
+            message: 'content check blocked the installation',
+          },
         },
       },
       {
