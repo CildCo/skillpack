@@ -1498,7 +1498,13 @@ pub async fn registry_skill_content(
         let skill_id = require_str(body, "skillId")?;
         let config = load_config(&state.home).await?;
         let cache = read_registry_cache_for(&state.home, &config).await?;
-        let result = read_skill_content(cache.index.as_deref(), &package_id, &skill_id).await;
+        let result = read_skill_content(
+            cache.index.as_deref(),
+            &state.home,
+            &package_id,
+            &skill_id,
+        )
+        .await;
         serde_json::to_value(result).map_err(|error| error.into())
     })
     .await

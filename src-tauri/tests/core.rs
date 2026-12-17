@@ -1736,6 +1736,99 @@ async fn registry_update_keeps_old_version_when_a_target_fails() {
 }
 
 #[tokio::test]
+async fn skill_content_reads_from_source_cache_and_archive() {
+    use skillpack_lib::registry::parse_registry_index;
+    use skillpack_lib::skill_content::read_skill_content;
+
+    let home = TestHome::new();
+    let hash = "e".repeat(64);
+    let cache_dir = home.join(&[".skillpack", "cache", "sources", &hash]);
+    write_file(
+        &format!("{cache_dir}/skills/alpha/SKILL.md"),
+        "# Alpha from cache",
+    );
+    let index = parse_registry_index(
+        &json!({
+            "schemaVersion": 4,
+            "generatedAt": "2026-12-17T00:00:00Z",
+            "registryUrl": "http://127.0.0.1:9876/index.json",
+            "entries": [{
+                "id": "qa-suite",
+                "name": "QA Suite",
+                "description": "demo",
+                "source": {
+                    "repo": "qa/skills",
+                    "path": "suite",
+                    "ref": "main",
+                    "commit": "a".repeat(40),
+                    "url": "https://github.com/qa/skills",
+                    "archiveUrl": format!("https://codeload.github.com/qa/skills/tar.gz/{}", "a".repeat(40))
+                },
+                "license": "MIT",
+                "stars": 1,
+                "lastCommit": "2026-12-17T00:00:00Z",
+                "categories": [],
+                "compatibility": {},
+                "hash": hash,
+                "readmeExcerpt": "",
+                "tier": "official",
+                "kind": "package",
+                "hosts": ["claude"],
+                "files": [],
+                "components": { "commands": 0, "agents": 0, "hooks": 0 },
+                "skills": [{
+                    "id": "alpha-id",
+                    "name": "alpha",
+                    "description": "Alpha",
+                    "path": "suite/skills/alpha",
+                    "hash": hash,
+                    "files": []
+                }, {
+                    "id": "beta-id",
+                    "name": "beta",
+                    "description": "Beta",
+                    "path": "suite/skills/beta",
+                    "hash": hash,
+                    "files": []
+                }]
+            }]
+        })
+        .to_string(),
+        "http://127.0.0.1:9876/index.json",
+    )
+    .unwrap();
+    let cached = read_skill_content(Some(&index), &home.str(), "qa-suite", "alpha-id").await;
+    assert_eq!(cached.text.as_deref(), Some("# Alpha from cache"));
+
+    fs::remove_dir_all(&cache_dir).unwrap();
+    let archive = home.join(&["qa-skills-archive.tar.gz"]);
+    let suite_payload = b"---\nname: suite\ndescription: Suite\n---\n# Suite\n";
+    let payload = b"---\nname: alpha\ndescription: Alpha\n---\n# Alpha from archive\n";
+    build_tar_gz(
+        &archive,
+        &[
+            ("qa-skills-abc/suite/SKILL.md", &suite_payload[..]),
+            (
+                "qa-skills-abc/suite/skills/beta/SKILL.md",
+                &payload[..],
+            ),
+        ],
+    );
+    let from_archive = skillpack_lib::skill_content::read_skill_content_from_archive(
+        Some(&index),
+        &home.str(),
+        "qa-suite",
+        "beta-id",
+        Path::new(&archive),
+    )
+    .await;
+    assert_eq!(
+        from_archive.text.as_deref(),
+        Some("---\nname: alpha\ndescription: Alpha\n---\n# Alpha from archive\n")
+    );
+}
+
+#[tokio::test]
 async fn skill_source_and_reveal_validation() {
     let home = TestHome::new();
     let source = make_skill(&home, "demo-skill");
