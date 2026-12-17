@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T02:46:56.586Z",
-  "entryCount": 702,
+  "generatedAt": "2026-12-17T09:01:23.983Z",
+  "entryCount": 792,
   "tierCounts": {
     "official": 54,
     "verified": 0,
-    "community": 648,
+    "community": 738,
     "blocked": 0
   },
   "sources": [
@@ -30,6 +30,11 @@
       "count": 19
     },
     {
+      "id": "ayghri-i-have-adhd",
+      "type": "repo",
+      "count": 1
+    },
+    {
       "id": "ciembor-agent-rules-books",
       "type": "repo",
       "count": 14
@@ -39,6 +44,11 @@
       "type": "marketplace",
       "count": 0,
       "url": "https://claude-plugins.dev/"
+    },
+    {
+      "id": "cloudflare-security-audit-skill",
+      "type": "repo",
+      "count": 1
     },
     {
       "id": "coreyhaines31-marketingskills",
@@ -54,6 +64,11 @@
       "id": "elementalsouls-claude-osint",
       "type": "repo",
       "count": 9
+    },
+    {
+      "id": "emilkowalski-skills",
+      "type": "repo",
+      "count": 1
     },
     {
       "id": "j-nowcow-awesome-korean-agent-skills-bear2u-my-skills",
@@ -76,6 +91,11 @@
       "count": 177
     },
     {
+      "id": "mattpocock-skills",
+      "type": "repo",
+      "count": 1
+    },
+    {
       "id": "mrgoonie-claudekit-skills",
       "type": "repo",
       "count": 33
@@ -94,6 +114,16 @@
       "id": "obsidianmd-obsidian-skills",
       "type": "repo",
       "count": 1
+    },
+    {
+      "id": "othmanadi-planning-with-files",
+      "type": "repo",
+      "count": 1
+    },
+    {
+      "id": "phuryn-pm-skills",
+      "type": "repo",
+      "count": 9
     },
     {
       "id": "ponytail",
@@ -115,14 +145,24 @@
     {
       "id": "tradermonty-claude-trading-skills",
       "type": "repo",
-      "count": 109
+      "count": 92
+    },
+    {
+      "id": "wanshuiyin-research-skills",
+      "type": "repo",
+      "count": 1
     },
     {
       "id": "wondelai-skills",
       "type": "repo",
       "count": 142
+    },
+    {
+      "id": "wshobson-agents",
+      "type": "repo",
+      "count": 92
     }
   ],
-  "indexHash": "fe50ccf2b4e6a9b16bfddf36822d00f7facc20f145f452c630efb6e8eea462d0",
+  "indexHash": "7861ab81f816dbb764fc6c04bf2c272cdc46d0905183a018f394c821af3d4b13",
   "indexUrl": "https://raw.githubusercontent.com/CildCo/skillpack/main/registry/index.json"
 }
