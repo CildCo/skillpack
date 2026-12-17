@@ -1,26 +1,60 @@
 use crate::util::now_iso;
 use serde_json::{json, Map, Value};
+use std::cell::RefCell;
 use std::fs::{self, OpenOptions};
 use std::future::Future;
 use std::io::Write;
 use std::path::Path;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
 
 const MAX_BYTES: u64 = 1024 * 1024;
 
-tokio::task_local! {
-    static ACTION_ID: String;
+thread_local! {
+    static ACTION_ID: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
-pub async fn with_action_id<F>(action_id: String, fut: F) -> F::Output
+struct ActionReset(Option<String>);
+
+impl Drop for ActionReset {
+    fn drop(&mut self) {
+        let previous = self.0.take();
+        ACTION_ID.with(|cell| *cell.borrow_mut() = previous);
+    }
+}
+
+pub struct ActionFuture<F> {
+    action_id: String,
+    future: F,
+}
+
+impl<F: Future> Future for ActionFuture<F> {
+    type Output = F::Output;
+
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<F::Output> {
+        // SAFETY: `future` is never moved out of the pinned wrapper.
+        let this = unsafe { self.get_unchecked_mut() };
+        let previous =
+            ACTION_ID.with(|cell| cell.borrow_mut().replace(this.action_id.clone()));
+        let _reset = ActionReset(previous);
+        let future = unsafe { Pin::new_unchecked(&mut this.future) };
+        future.poll(cx)
+    }
+}
+
+pub fn with_action_id<F>(action_id: String, fut: F) -> ActionFuture<F>
 where
     F: Future,
 {
-    ACTION_ID.scope(action_id, fut).await
+    ActionFuture {
+        action_id,
+        future: fut,
+    }
 }
 
 fn current_action_id() -> Option<String> {
-    ACTION_ID.try_with(|value| value.clone()).ok()
+    ACTION_ID.with(|cell| cell.borrow().clone())
 }
 
 #[derive(Clone)]
@@ -125,6 +159,31 @@ mod tests {
             .collect();
         assert_eq!(lines[0]["actionId"], "act-123");
         assert_eq!(lines[1]["actionId"], "keep");
+        assert!(lines[2].get("actionId").is_none());
+        let _ = std::fs::remove_dir_all(home);
+    }
+
+    #[tokio::test]
+    async fn action_id_scope_survives_awaits_and_restores() {
+        let home = std::env::temp_dir().join(format!(
+            "skillpack-logger-await-test-{}",
+            crate::util::random_suffix()
+        ));
+        let logger = Logger::new(&home.to_string_lossy());
+        with_action_id("act-await".to_string(), async {
+            logger.log("info", "test.before", json!({}), None);
+            tokio::task::yield_now().await;
+            logger.log("info", "test.after", json!({}), None);
+        })
+        .await;
+        logger.log("info", "test.outside", json!({}), None);
+        let raw = std::fs::read_to_string(&logger.file).unwrap();
+        let lines: Vec<Value> = raw
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(lines[0]["actionId"], "act-await");
+        assert_eq!(lines[1]["actionId"], "act-await");
         assert!(lines[2].get("actionId").is_none());
         let _ = std::fs::remove_dir_all(home);
     }

@@ -114,32 +114,34 @@ where
     F: Future<Output = AppResult<T>>,
 {
     let action_id = valid_action_id(action_id);
-    with_action_id(action_id, async move {
-        let started = std::time::Instant::now();
-        let result = fut.await;
-        let elapsed_ms = started.elapsed().as_millis();
-        if let Err(error) = &result {
-            state.logger.log(
-                "error",
-                "ipc.error",
-                json!({
-                    "channel": channel,
-                    "durationMs": elapsed_ms,
-                    "code": error.code,
-                }),
-                Some(&error.message),
-            );
-        } else if elapsed_ms >= 200 {
-            state.logger.log(
-                "info",
-                "ipc.slow",
-                json!({ "channel": channel, "durationMs": elapsed_ms }),
-                None,
-            );
-        }
-        result
-    })
-    .await
+    let started = std::time::Instant::now();
+    let result = with_action_id(action_id.clone(), fut).await;
+    let elapsed_ms = started.elapsed().as_millis();
+    if let Err(error) = &result {
+        state.logger.log(
+            "error",
+            "ipc.error",
+            json!({
+                "actionId": action_id,
+                "channel": channel,
+                "durationMs": elapsed_ms,
+                "code": error.code,
+            }),
+            Some(&error.message),
+        );
+    } else if elapsed_ms >= 200 {
+        state.logger.log(
+            "info",
+            "ipc.slow",
+            json!({
+                "actionId": action_id,
+                "channel": channel,
+                "durationMs": elapsed_ms,
+            }),
+            None,
+        );
+    }
+    result
 }
 
 async fn logged_interactive<T, F>(
@@ -152,24 +154,22 @@ where
     F: Future<Output = AppResult<T>>,
 {
     let action_id = valid_action_id(action_id);
-    with_action_id(action_id, async move {
-        let started = std::time::Instant::now();
-        let result = fut.await;
-        if let Err(error) = &result {
-            state.logger.log(
-                "error",
-                "ipc.error",
-                json!({
-                    "channel": channel,
-                    "durationMs": started.elapsed().as_millis(),
-                    "code": error.code,
-                }),
-                Some(&error.message),
-            );
-        }
-        result
-    })
-    .await
+    let started = std::time::Instant::now();
+    let result = with_action_id(action_id.clone(), fut).await;
+    if let Err(error) = &result {
+        state.logger.log(
+            "error",
+            "ipc.error",
+            json!({
+                "actionId": action_id,
+                "channel": channel,
+                "durationMs": started.elapsed().as_millis(),
+                "code": error.code,
+            }),
+            Some(&error.message),
+        );
+    }
+    result
 }
 
 fn sanitize_registry_url(url: &Option<String>) -> Option<String> {
