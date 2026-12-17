@@ -76,6 +76,7 @@ describe('discoverSkillDirs', () => {
     const home = tempDir('scan-home-');
     skillDir(join(home, 'node_modules', 'pkg', 'skills', 'alpha'));
     skillDir(join(home, 'AppData', 'work', 'skills', 'beta'));
+    skillDir(join(home, '.skillpack', 'cache', 'sources', 'gamma'));
     const outside = tempDir('scan-outside-');
     skillDir(join(outside, 'skills', 'gamma'));
     symlinkSync(outside, join(home, 'linked'), 'junction');
@@ -93,6 +94,9 @@ describe('discoverSkillDirs', () => {
     expect(result.candidates.map((item) => item.path)).not.toContain(
       join(home, 'linked', 'skills'),
     );
+    expect(
+      result.candidates.some((item) => item.path.includes('.skillpack')),
+    ).toBe(false);
   });
 
   it('marks configured paths, respects depth, and truncates at maxDirs', async () => {

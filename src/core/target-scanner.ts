@@ -23,6 +23,7 @@ const SKIP = new Set([
   '.npm',
   '.pnpm-store',
   'appdata',
+  '.skillpack',
 ]);
 
 const SUFFIXES: Array<{ agentId: string; segments: string[] }> = [

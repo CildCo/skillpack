@@ -1781,6 +1781,10 @@ async fn target_scanner_discovers_known_and_skill_dirs() {
         &format!("{custom}/SKILL.md"),
         "---\nname: beta\ndescription: demo\n---\n",
     );
+    write_file(
+        &home.join(&[".skillpack", "cache", "sources", "hash", "SKILL.md"]),
+        "---\nname: cached\ndescription: demo\n---\n",
+    );
     let config = parse_config(json!({})).unwrap();
     let result = discover_skill_dirs(DiscoverOptions {
         home: home.str(),
@@ -1805,6 +1809,10 @@ async fn target_scanner_discovers_known_and_skill_dirs() {
         .candidates
         .iter()
         .any(|candidate| candidate.source == "skills-dir" && candidate.skill_count == 1));
+    assert!(!result
+        .candidates
+        .iter()
+        .any(|candidate| candidate.path.replace('\\', "/").contains("/.skillpack/")));
 }
 
 #[test]

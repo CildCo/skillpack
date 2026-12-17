@@ -20,6 +20,7 @@ const SKIP: &[&str] = &[
     ".npm",
     ".pnpm-store",
     "appdata",
+    ".skillpack",
 ];
 
 const SUFFIXES: &[(&str, &[&str])] = &[
