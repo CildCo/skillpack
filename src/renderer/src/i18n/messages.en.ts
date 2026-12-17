@@ -835,6 +835,10 @@ export const en = {
   'install.transport.jsdelivr': 'jsDelivr',
   'install.transport.git': 'Git',
   'install.failed': 'Download failed',
+  'install.blockedTitle': 'Install blocked',
+  'install.reason.contentBlocked':
+    '— the install check blocked this installation (Strict mode).',
+  'install.action.openSettings': 'Open settings',
   'install.copied': 'Address copied',
   'install.reason.network': 'cannot reach the download source.',
   'install.reason.missingSource':

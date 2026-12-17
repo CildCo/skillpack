@@ -7,15 +7,7 @@ import type {
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-
-function normalizeError(error: unknown): Error {
-  if (error instanceof Error) return error;
-  if (typeof error === 'string') return new Error(error);
-  if (error && typeof error === 'object' && 'message' in error) {
-    return new Error(String((error as { message: unknown }).message));
-  }
-  return new Error(String(error));
-}
+import { normalizeError } from './ipc-error';
 
 async function call<T>(command: string, payload?: unknown): Promise<T> {
   try {

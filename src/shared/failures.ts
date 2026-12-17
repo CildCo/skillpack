@@ -5,11 +5,15 @@ export type InstallFailureCode =
   | 'no-space'
   | 'no-permission'
   | 'index-update'
+  | 'content-blocked'
   | 'unknown';
 
 export function classifyFailure(error: unknown): InstallFailureCode {
   const err = error as { code?: string; message?: string };
   const message = err?.message ?? String(error);
+  if (err?.code === 'CONTENT_BLOCKED') {
+    return 'content-blocked';
+  }
   if (err?.code === 'ENOSPC' || /no space left|ENOSPC/i.test(message)) {
     return 'no-space';
   }

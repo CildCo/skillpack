@@ -45,4 +45,31 @@ describe('InstallFailureDialog', () => {
       text: 'https://github.com/a/b/tree/c/d',
     });
   });
+
+  it('shows a blocked state with Open settings instead of Retry', () => {
+    const onAction = vi.fn();
+    renderWithI18n(
+      <InstallFailureDialog
+        failure={{
+          code: 'content-blocked',
+          skillName: 'demo',
+          sourceUrl: 'https://github.com/a/b',
+        }}
+        onRetry={vi.fn()}
+        onAction={onAction}
+        onClose={vi.fn()}
+      />,
+      'en',
+    );
+    expect(screen.getByText('Install blocked')).toBeInTheDocument();
+    expect(screen.queryByText('Download failed')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Retry' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Copy address' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open settings' }));
+    expect(onAction).toHaveBeenCalledWith('install.action.openSettings');
+  });
 });

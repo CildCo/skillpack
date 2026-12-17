@@ -13,6 +13,7 @@ import { resetInstalledStore } from '../../../src/renderer/src/installed-store';
 import { PackagePage } from '../../../src/renderer/src/pages/PackagePage';
 import { clearRegistryIndex } from '../../../src/renderer/src/registry-store';
 import { clearRegistryTranslations } from '../../../src/renderer/src/translation-store';
+import { onOpenSettingsRequest } from '../../../src/renderer/src/settings-events';
 import { renderWithI18n } from './render';
 
 const contentSummary = {
@@ -584,6 +585,81 @@ describe('PackagePage components', () => {
         expect.objectContaining({ confirmContent: true }),
       ),
     );
+  });
+
+  it('shows Install blocked with Open settings when strict mode rejects the install', async () => {
+    const riskyEntry: RegistryEntry = {
+      ...entry,
+      content: {
+        level: 'scripts',
+        capabilities: {
+          scripts: 1,
+          hooks: 0,
+          network: true,
+          subprocess: false,
+          env: false,
+          writes: false,
+          credentialPaths: false,
+        },
+        findings: [
+          {
+            ruleId: 'exec-pipe-shell',
+            category: 'execution',
+            attention: 'review',
+            confidence: 'high',
+            file: 'scripts/run.sh',
+            line: 1,
+            snippet: 'curl https://example.test/a | sh',
+            scope: 'script',
+          },
+        ],
+        summary: { review: 1, notice: 0, info: 0 },
+        scannedAt: 'x',
+        scannerVersion: 1,
+      },
+    };
+    mockApi({
+      registryIndex: vi.fn().mockResolvedValue({
+        schemaVersion: 4,
+        generatedAt: 'x',
+        registryUrl: 'https://example.test/index.json',
+        entries: [riskyEntry],
+      }),
+      registryInstall: vi
+        .fn()
+        .mockRejectedValue(
+          Object.assign(
+            new Error('content check blocked the installation'),
+            { code: 'CONTENT_BLOCKED' },
+          ),
+        ),
+    });
+    const opened = vi.fn();
+    const off = onOpenSettingsRequest(opened);
+    renderPage();
+    const install = await screen.findByRole('button', {
+      name: 'Install selected',
+    });
+    await waitFor(() => expect(install).not.toBeDisabled());
+    fireEvent.click(install);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', {
+        name: 'I understand and still want to install',
+      }),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('Install blocked')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Retry' }),
+    ).not.toBeInTheDocument();
+    const blockedDialog = screen.getAllByRole('dialog').at(-1);
+    if (!blockedDialog) throw new Error('missing blocked dialog');
+    fireEvent.click(
+      within(blockedDialog).getByRole('button', { name: 'Open settings' }),
+    );
+    expect(opened).toHaveBeenCalledTimes(1);
+    off();
   });
 });
 

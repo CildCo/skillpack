@@ -35,6 +35,14 @@ describe('classifyFailure', () => {
     expect(classifyFailure(denied)).toBe('no-permission');
   });
 
+  it('maps content blocks to content-blocked before message heuristics', () => {
+    const blocked = Object.assign(
+      new Error('content check blocked the installation'),
+      { code: 'CONTENT_BLOCKED' },
+    );
+    expect(classifyFailure(blocked)).toBe('content-blocked');
+  });
+
   it('falls back to unknown', () => {
     expect(classifyFailure(new Error('something else'))).toBe('unknown');
   });

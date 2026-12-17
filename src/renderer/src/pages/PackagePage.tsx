@@ -47,6 +47,7 @@ import { type MessageKey, useI18n } from '../i18n';
 import { licenseLabel, licenseNote } from '../i18n/license';
 import { useInstalledData } from '../installed-store';
 import { loadRegistryIndex } from '../registry-store';
+import { requestOpenSettings } from '../settings-events';
 import { loadRegistryTranslations } from '../translation-store';
 
 interface SkillText {
@@ -1124,6 +1125,8 @@ export function PackagePage() {
             setFailure(null);
             if (action === 'install.action.localInstall') {
               navigate('/skills/add');
+            } else if (action === 'install.action.openSettings') {
+              requestOpenSettings();
             } else if (action === 'install.action.changeDir') {
               navigate('/agents');
             } else if (action === 'install.action.mirror') {

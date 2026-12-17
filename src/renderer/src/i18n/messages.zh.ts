@@ -788,6 +788,9 @@ export const zh: Record<MessageKey, string> = {
   'install.transport.jsdelivr': 'jsDelivr',
   'install.transport.git': 'Git',
   'install.failed': '下载失败',
+  'install.blockedTitle': '安装已被阻止',
+  'install.reason.contentBlocked': '——安装检查（严格模式）阻止了本次安装。',
+  'install.action.openSettings': '打开设置',
   'install.copied': '地址已复制',
   'install.reason.network': '无法连接下载源。',
   'install.reason.missingSource':
