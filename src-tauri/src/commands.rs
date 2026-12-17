@@ -730,7 +730,7 @@ pub async fn skills_audit(state: State<'_, AppState>, payload: Value, action_id:
             "info",
             "skills.audit",
             json!({
-                "level": content.level,
+                "contentLevel": content.level,
                 "review": content.summary.review,
                 "notice": content.summary.notice,
                 "info": content.summary.info,
@@ -797,7 +797,7 @@ pub async fn skills_audit_installed(
                     json!({
                         "name": name,
                         "kind": kind,
-                        "level": content.level,
+                        "contentLevel": content.level,
                         "review": content.summary.review,
                         "notice": content.summary.notice,
                         "info": content.summary.info,
