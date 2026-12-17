@@ -348,4 +348,31 @@ describe('Settings', () => {
     ).toBeInTheDocument();
     expect(window.skillpack.registryStatus).toHaveBeenCalledTimes(2);
   });
+
+  it('reloads registry status after clearing the cache', async () => {
+    const registryStatus = vi.fn().mockResolvedValue({
+      configured: true,
+      sourceUrl: null,
+      fetchedAt: null,
+      entryCount: 0,
+      fromCache: false,
+      lastCheckedAt: null,
+      updateAvailable: false,
+      remoteEntryCount: null,
+    });
+    mockApi({
+      registryStatus,
+      registryClearCache: vi.fn().mockResolvedValue(undefined),
+    });
+    renderSettings();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Store & updates' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Clear registry cache' }),
+    );
+    await waitFor(() =>
+      expect(registryStatus.mock.calls.length).toBeGreaterThanOrEqual(2),
+    );
+  });
 });

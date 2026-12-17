@@ -172,18 +172,17 @@ export function Discover() {
         void loadRegistryTranslations().then(setTranslations);
       }
       setUpdate(null);
+      setUpdateError(false);
       if (typeof api.registryMeta === 'function') {
         setMeta((await api.registryMeta()) as IndexMeta | null);
       }
-      if (status) {
-        const nextStatus: RegistryStatus = {
-          ...status,
-          fetchedAt: next.generatedAt,
-          entryCount: next.entries.length,
-          fromCache: true,
-        };
-        setRegistryStatus(nextStatus);
-        setStatus(nextStatus);
+      const freshStatus = await loadRegistryStatus({ force: true });
+      if (freshStatus) {
+        setRegistryStatus(freshStatus);
+        setStatus(freshStatus);
+      } else {
+        clearRegistryStatus();
+        setStatus(null);
       }
       toast.success(
         t(countKey('discover.updatedCount', locale, next.entries.length), {

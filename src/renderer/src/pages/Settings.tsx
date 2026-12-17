@@ -825,11 +825,15 @@ export function SettingsPanel() {
                       onClick={() => {
                         void api
                           .registryClearCache()
-                          .then(() => {
+                          .then(async () => {
                             clearRegistryIndex();
                             clearRegistryStatus();
                             clearRegistryTranslations();
                             toast.success(t('settings.cacheCleared'));
+                            const next = await loadRegistryStatus({
+                              force: true,
+                            }).catch(() => null);
+                            setStatus(next);
                           })
                           .catch((error: Error) => toast.error(error.message));
                       }}

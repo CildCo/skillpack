@@ -6,6 +6,7 @@ import { Discover } from '../../../src/renderer/src/pages/Discover';
 import {
   clearRegistryIndex,
   clearRegistryStatus,
+  getCachedRegistryStatus,
 } from '../../../src/renderer/src/registry-store';
 import { clearRegistryTranslations } from '../../../src/renderer/src/translation-store';
 import { renderWithI18n } from './render';
@@ -538,5 +539,65 @@ describe('Discover translations', () => {
     await waitFor(() =>
       expect(screen.getByText('把想法变成设计')).toBeInTheDocument(),
     );
+  });
+});
+
+describe('Discover refresh status', () => {
+  it('clears update availability after refreshing the index', async () => {
+    const staleStatus = {
+      configured: true,
+      sourceUrl: 'https://example.test/index.json',
+      fetchedAt: '2026-12-10T00:00:00Z',
+      entryCount: 1,
+      fromCache: true,
+      lastCheckedAt: new Date().toISOString(),
+      updateAvailable: true,
+      remoteEntryCount: 3,
+    };
+    const freshStatus = {
+      ...staleStatus,
+      entryCount: 3,
+      updateAvailable: false,
+      remoteEntryCount: 3,
+      fetchedAt: '2026-12-11T00:00:00Z',
+    };
+    const registryStatus = vi
+      .fn()
+      .mockResolvedValueOnce(staleStatus)
+      .mockResolvedValue(freshStatus);
+    window.skillpack = {
+      registryStatus,
+      registryIndex: vi.fn().mockResolvedValue({
+        schemaVersion: 1,
+        generatedAt: '2026-12-10T00:00:00Z',
+        registryUrl: 'https://example.test/index.json',
+        entries: [entry],
+      }),
+      registryRefresh: vi.fn().mockResolvedValue({
+        schemaVersion: 1,
+        generatedAt: '2026-12-11T00:00:00Z',
+        registryUrl: 'https://example.test/index.json',
+        entries: [entry],
+      }),
+      getConfig: vi
+        .fn()
+        .mockResolvedValue({ registry: { updateCheck: 'daily' } }),
+      registryCheckUpdate: vi.fn(),
+      registryMeta: vi.fn().mockResolvedValue(null),
+      detect: vi.fn().mockResolvedValue([]),
+    } as never;
+    renderWithI18n(
+      <MemoryRouter>
+        <Discover />
+      </MemoryRouter>,
+      'zh-CN',
+    );
+    expect(await screen.findByText('索引有更新：1 → 3')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('更新'));
+    await waitFor(() =>
+      expect(getCachedRegistryStatus()?.updateAvailable).toBe(false),
+    );
+    expect(screen.queryByText(/索引有更新/)).not.toBeInTheDocument();
+    expect(registryStatus).toHaveBeenCalledTimes(2);
   });
 });
