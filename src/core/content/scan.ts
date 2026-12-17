@@ -511,7 +511,7 @@ export async function scanPaths(
                 invalidHooks += 1;
                 continue;
               }
-              if (!content || !content.trim()) {
+              if (!content?.trim()) {
                 invalidHooks += 1;
                 continue;
               }

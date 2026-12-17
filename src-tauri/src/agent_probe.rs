@@ -5,7 +5,7 @@ use crate::agents::{
 };
 use crate::config::load_config;
 use crate::error::AppResult;
-use crate::logger::Logger;
+use crate::logger::{current_action_id, spawn_with_action_id, Logger};
 use crate::targets::detect_targets;
 use crate::types::TargetStatus;
 use crate::util::{now_iso, now_millis};
@@ -713,7 +713,8 @@ impl AgentProbeService {
             return;
         }
         let service = self.clone();
-        tokio::spawn(async move {
+        let action_id = current_action_id();
+        let _ = spawn_with_action_id(action_id, async move {
             service.background_cycle().await;
         });
     }

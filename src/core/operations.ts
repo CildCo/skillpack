@@ -133,6 +133,27 @@ export async function syncSkills(options: {
         sourceChanged = false;
       }
       if (sourceChanged) {
+        const drifted = new Map<string, boolean>();
+        for (const targetId of entry.targets) {
+          const target = targets.find((item) => item.id === targetId);
+          if (!target) {
+            drifted.set(targetId, false);
+            continue;
+          }
+          const skillsDir = await resolveSkillsDir(
+            target,
+            options.home,
+            config,
+          );
+          const dir = join(skillsDir, entry.installedAs?.[targetId] ?? name);
+          let upToDate = false;
+          try {
+            upToDate = (await hashSkillDir(dir)) === entry.hash;
+          } catch {
+            upToDate = false;
+          }
+          drifted.set(targetId, !upToDate);
+        }
         try {
           const installResults = await addSkill({
             home: options.home,
@@ -147,7 +168,7 @@ export async function syncSkills(options: {
               targetId: result.targetId,
               ok: result.ok,
               message: result.message,
-              drift: true,
+              drift: drifted.get(result.targetId) ?? false,
             });
           }
         } catch (error) {
@@ -157,7 +178,7 @@ export async function syncSkills(options: {
               targetId,
               ok: false,
               message: (error as Error).message,
-              drift: true,
+              drift: drifted.get(targetId) ?? false,
             });
           }
         }

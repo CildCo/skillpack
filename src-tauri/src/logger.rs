@@ -53,8 +53,24 @@ where
     }
 }
 
-fn current_action_id() -> Option<String> {
+pub(crate) fn current_action_id() -> Option<String> {
     ACTION_ID.with(|cell| cell.borrow().clone())
+}
+
+pub(crate) fn spawn_with_action_id<F>(
+    action_id: Option<String>,
+    fut: F,
+) -> tokio::task::JoinHandle<F::Output>
+where
+    F: Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    tokio::spawn(async move {
+        match action_id {
+            Some(action_id) => with_action_id(action_id, fut).await,
+            None => fut.await,
+        }
+    })
 }
 
 #[derive(Clone)]
@@ -185,6 +201,31 @@ mod tests {
         assert_eq!(lines[0]["actionId"], "act-await");
         assert_eq!(lines[1]["actionId"], "act-await");
         assert!(lines[2].get("actionId").is_none());
+        let _ = std::fs::remove_dir_all(home);
+    }
+
+    #[tokio::test]
+    async fn background_spawn_inherits_captured_action_id() {
+        let home = std::env::temp_dir().join(format!(
+            "skillpack-logger-bg-test-{}",
+            crate::util::random_suffix()
+        ));
+        let logger = Logger::new(&home.to_string_lossy());
+        let spawned_logger = logger.clone();
+        let handle = with_action_id("act-bg".to_string(), async move {
+            spawn_with_action_id(current_action_id(), async move {
+                spawned_logger.log("info", "test.bg", json!({}), None);
+            })
+        })
+        .await;
+        handle.await.unwrap();
+        let raw = std::fs::read_to_string(&logger.file).unwrap();
+        let lines: Vec<Value> = raw
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(lines[0]["event"], "test.bg");
+        assert_eq!(lines[0]["actionId"], "act-bg");
         let _ = std::fs::remove_dir_all(home);
     }
 }

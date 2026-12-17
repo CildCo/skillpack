@@ -605,12 +605,58 @@ async fn sync_with_changed_source_updates_all_installed_targets_once() {
         .collect();
     ids.sort();
     assert_eq!(ids, vec!["claude", "codex"]);
-    assert!(results.iter().all(|result| result.drift));
+    assert!(results.iter().all(|result| !result.drift));
     for path in [
         home.join(&[".claude", "skills", "demo-skill", "SKILL.md"]),
         home.join(&[".codex", "skills", "demo-skill", "SKILL.md"]),
     ] {
         assert!(fs::read_to_string(path).unwrap().contains("synced change"));
+    }
+}
+
+#[tokio::test]
+async fn sync_with_changed_source_reports_drift_only_for_tampered_target() {
+    let home = TestHome::new();
+    let source = make_skill(&home, "demo-skill");
+    add_skill(InstallOptions {
+        home: home.str(),
+        source_path: source.clone(),
+        target_ids: vec!["claude".into(), "codex".into()],
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    write_file(
+        &home.join(&[".codex", "skills", "demo-skill", "SKILL.md"]),
+        "tampered local copy",
+    );
+    write_file(
+        &format!("{source}/SKILL.md"),
+        "---\nname: demo-skill\ndescription: synced again\n---\n",
+    );
+    let results = sync_skills(SyncOptions {
+        home: home.str(),
+        target_ids: None,
+        skills: None,
+        check: false,
+    })
+    .await
+    .unwrap();
+    let claude = results
+        .iter()
+        .find(|result| result.target_id == "claude")
+        .unwrap();
+    let codex = results
+        .iter()
+        .find(|result| result.target_id == "codex")
+        .unwrap();
+    assert!(!claude.drift);
+    assert!(codex.drift);
+    for path in [
+        home.join(&[".claude", "skills", "demo-skill", "SKILL.md"]),
+        home.join(&[".codex", "skills", "demo-skill", "SKILL.md"]),
+    ] {
+        assert!(fs::read_to_string(path).unwrap().contains("synced again"));
     }
 }
 
@@ -810,6 +856,29 @@ async fn consistency_detects_skill_hash_mismatch() {
     .unwrap();
     let repaired = check_consistency(&home.str()).await.unwrap();
     assert!(!repaired
+        .issues
+        .iter()
+        .any(|issue| issue.kind == "skill-hash-mismatch"));
+}
+
+#[tokio::test]
+async fn consistency_handles_malformed_lock_hash_without_panicking() {
+    let home = TestHome::new();
+    let source = make_skill(&home, "demo-skill");
+    add_skill(InstallOptions {
+        home: home.str(),
+        source_path: source,
+        target_ids: vec!["claude".into()],
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    let malformed = format!("a{}", "é".repeat(10));
+    let mut lock = read_lock(&home.str()).await.unwrap();
+    lock.skills.get_mut("demo-skill").unwrap().hash = malformed;
+    write_lock(&home.str(), &lock).await.unwrap();
+    let report = check_consistency(&home.str()).await.unwrap();
+    assert!(report
         .issues
         .iter()
         .any(|issue| issue.kind == "skill-hash-mismatch"));

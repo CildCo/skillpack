@@ -486,6 +486,17 @@ pub async fn skills_inspect(state: State<'_, AppState>, payload: Value, action_i
     .await
 }
 
+fn previous_entry_for(
+    lock: Option<&crate::types::LockFile>,
+    skill_name: &str,
+    skill_hash: &str,
+    source_path: &str,
+) -> Option<crate::types::LockEntry> {
+    let lock = lock?;
+    let key = crate::install::resolve_lock_key(lock, skill_name, skill_hash, source_path);
+    lock.skills.get(&key).cloned()
+}
+
 #[tauri::command]
 pub async fn skills_add(state: State<'_, AppState>, payload: Value, action_id: Option<String>) -> AppResult<Value> {
     logged(&state, "skills:add", action_id, async {
@@ -507,10 +518,12 @@ pub async fn skills_add(state: State<'_, AppState>, payload: Value, action_id: O
         }
         let inspected = inspect_skill(&source_path).await?;
         let previous = read_lock(&state.home).await.ok();
-        let previous_entry = previous
-            .as_ref()
-            .and_then(|lock| lock.skills.get(&inspected.name))
-            .cloned();
+        let previous_entry = previous_entry_for(
+            previous.as_ref(),
+            &inspected.name,
+            &inspected.hash,
+            &source_path,
+        );
         let replaced = previous_entry
             .as_ref()
             .map(|entry| entry.hash != inspected.hash)
@@ -1633,21 +1646,24 @@ pub async fn registry_install(
     .await
 }
 
+fn cancel_install(state: &AppState, payload: &Value) -> AppResult<()> {
+    let body = payload_value(payload);
+    let job_id = require_str(body, "jobId")?;
+    if let Ok(cancels) = state.install_cancels.lock() {
+        if let Some(flag) = cancels.get(&job_id) {
+            flag.store(true, Ordering::SeqCst);
+        }
+    }
+    state
+        .logger
+        .log("info", "install.cancel", json!({ "jobId": job_id }), None);
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn registry_cancel_install(state: State<'_, AppState>, payload: Value, action_id: Option<String>) -> AppResult<()> {
-    let action_id = valid_action_id(action_id);
-    with_action_id(action_id, async move {
-        let body = payload_value(&payload);
-        let job_id = require_str(body, "jobId")?;
-        if let Ok(cancels) = state.install_cancels.lock() {
-            if let Some(flag) = cancels.get(&job_id) {
-                flag.store(true, Ordering::SeqCst);
-            }
-        }
-        state
-            .logger
-            .log("info", "install.cancel", json!({ "jobId": job_id }), None);
-        Ok(())
+    logged(&state, "registry:cancelInstall", action_id, async {
+        cancel_install(state.inner(), &payload)
     })
     .await
 }
@@ -2055,6 +2071,70 @@ mod tests {
         assert!(raw.contains("\"event\":\"ipc.slow\""));
         assert!(raw.contains("\"channel\":\"test:slow\""));
         assert!(raw.contains("\"actionId\":\"test-slow\""));
+        let _ = std::fs::remove_dir_all(home);
+    }
+
+    #[test]
+    fn previous_entry_uses_renamed_lock_key() {
+        use crate::types::{LockFile, LockSource};
+        let source_a = "/skills/a/shared-name".to_string();
+        let source_b = "/skills/b/shared-name".to_string();
+        let entry = |path: &str, hash: &str| crate::types::LockEntry {
+            name: "shared-name".to_string(),
+            source_path: path.to_string(),
+            source: LockSource::Local {
+                path: path.to_string(),
+            },
+            hash: hash.to_string(),
+            targets: vec!["claude".to_string()],
+            installed_at: "2026-12-17T00:00:00Z".to_string(),
+            installed_as: None,
+            installed_paths: None,
+            content: None,
+            audit: None,
+        };
+        let mut lock = LockFile::empty();
+        lock.skills
+            .insert("shared-name".to_string(), entry(&source_a, "hash-a"));
+        lock.skills.insert(
+            format!(
+                "shared-name--{}",
+                crate::install::short_hash(&source_b)
+            ),
+            entry(&source_b, "hash-b"),
+        );
+        let renamed = previous_entry_for(Some(&lock), "shared-name", "hash-c", &source_b)
+            .expect("renamed lock entry");
+        assert_eq!(renamed.hash, "hash-b");
+        let original = previous_entry_for(Some(&lock), "shared-name", "hash-c", &source_a)
+            .expect("original lock entry");
+        assert_eq!(original.hash, "hash-a");
+    }
+
+    #[tokio::test]
+    async fn cancel_install_invalid_payload_logs_ipc_error() {
+        let (state, home) = test_state();
+        let payload = json!({});
+        let result = logged(
+            &state,
+            "registry:cancelInstall",
+            Some("act-cancel".to_string()),
+            async { cancel_install(&state, &payload) },
+        )
+        .await;
+        assert!(result.is_err());
+        let raw = std::fs::read_to_string(&state.logger.file).unwrap();
+        let lines: Vec<Value> = raw
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let error = lines
+            .iter()
+            .find(|line| line["event"] == "ipc.error")
+            .expect("ipc.error line");
+        assert_eq!(error["actionId"], "act-cancel");
+        assert_eq!(error["channel"], "registry:cancelInstall");
+        assert_eq!(error["code"], "CONFIG");
         let _ = std::fs::remove_dir_all(home);
     }
 

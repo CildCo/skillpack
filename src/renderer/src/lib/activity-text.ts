@@ -21,6 +21,13 @@ function count(value: unknown): number {
   return typeof value === 'number' ? value : Number(value) || 0;
 }
 
+function errorText(value: unknown): string {
+  if (typeof value === 'object' && value !== null && 'message' in value) {
+    return text((value as { message?: unknown }).message);
+  }
+  return text(value);
+}
+
 function fallbackDetail(data: Record<string, unknown>): string | undefined {
   const raw = JSON.stringify(data);
   if (!raw || raw === '{}') return undefined;
@@ -106,7 +113,16 @@ export function describeActivity(
         }),
       };
     case 'content.checked':
-    case 'content.installed':
+    case 'content.installed': {
+      const error = errorText(d.error);
+      if (error) {
+        return {
+          title: t('activity.event.contentCheckedFailed', {
+            name: text(d.name),
+            error,
+          }),
+        };
+      }
       return {
         title: t('activity.event.contentChecked', {
           name: text(d.name),
@@ -114,6 +130,7 @@ export function describeActivity(
           notice: count(d.notice),
         }),
       };
+    }
     case 'content.persist':
       return {
         title: t('activity.event.contentPersist', { name: text(d.name) }),

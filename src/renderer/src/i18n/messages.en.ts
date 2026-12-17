@@ -1188,6 +1188,8 @@ export const en = {
     'Host check {skill} on {target}: {status}{cached}',
   'activity.event.contentChecked':
     'Content check: {name} (review {review}, notice {notice})',
+  'activity.event.contentCheckedFailed':
+    'Content check failed: {name} ({error})',
   'activity.event.contentPersist': 'Could not save check result for {name}',
   'activity.event.agentsProbe':
     'Checked agents ({available} available, {conflicts} conflicts, {ms} ms)',

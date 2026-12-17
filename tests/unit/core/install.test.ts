@@ -369,6 +369,35 @@ describe('addSkill', () => {
       'claude',
       'codex',
     ]);
-    expect(results.every((result) => result.drift)).toBe(true);
+    expect(results.every((result) => !result.drift)).toBe(true);
+  });
+
+  it('reports drift only for tampered targets when the local source hash changed', async () => {
+    const home = makeTempHome();
+    const source = makeSkill(home);
+    await addSkill({
+      home,
+      sourcePath: source,
+      targetIds: ['claude', 'codex'],
+    });
+    writeFileSync(
+      join(home, '.codex', 'skills', 'demo-skill', 'SKILL.md'),
+      'tampered local copy',
+    );
+    writeFileSync(
+      join(source, 'SKILL.md'),
+      '---\nname: demo-skill\ndescription: synced again\n---\n',
+    );
+    const results = await syncSkills({ home, check: false });
+    expect(results.find((r) => r.targetId === 'claude')?.drift).toBe(false);
+    expect(results.find((r) => r.targetId === 'codex')?.drift).toBe(true);
+    for (const target of ['.claude', '.codex']) {
+      expect(
+        readFileSync(
+          join(home, target, 'skills', 'demo-skill', 'SKILL.md'),
+          'utf8',
+        ),
+      ).toContain('synced again');
+    }
   });
 });

@@ -238,9 +238,14 @@ export function Favorites() {
           />
         </div>
         <span className="shrink-0 text-sm text-[var(--color-muted)]">
-          {t(countKey('favorites.count', locale, favorites.length), {
-            count: favorites.length,
-          })}
+          {t(
+            countKey(
+              'favorites.count',
+              locale,
+              needle ? rows.length : favorites.length,
+            ),
+            { count: needle ? rows.length : favorites.length },
+          )}
         </span>
       </div>
 

@@ -222,9 +222,9 @@ export async function readHooksManifest(
 
 function rewriteRoot(value: unknown, runtimePath: string): unknown {
   if (typeof value === 'string') {
-    return value
-      .split('${CLAUDE_PLUGIN_ROOT}')
-      .join(runtimePath.replace(/\\/g, '/'));
+    // The manifest uses this literal placeholder; it is not an interpolation.
+    const placeholder = ['$', '{CLAUDE_PLUGIN_ROOT}'].join('');
+    return value.split(placeholder).join(runtimePath.replace(/\\/g, '/'));
   }
   if (Array.isArray(value))
     return value.map((item) => rewriteRoot(item, runtimePath));

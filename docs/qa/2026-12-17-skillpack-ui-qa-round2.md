@@ -25,23 +25,23 @@
 - **原因定位**：`src-tauri/src/consistency.rs` 的一致性检查只判断 `settings.json` 是否包含 `.skillpack/packages` 路径标记，没有排除 `lock.packages[*].hooks.added` 中登记的活跃 Hook。
 - **影响**：任何启用包 Hook 的用户执行一致性检查都会看到误报；可能误导用户手工清理正常的 Hook。
 - **建议**：一致性检查先收集 `lock.packages` 中登记的活跃 Hook，仅将未登记或移除后的残留引用标记为 `leftover-hook`；补充 Rust 集成测试：安装 Hook 后一致 → 移除 Hook 后一致 → 手工残留引用仍被检出。
-- **修复状态**：已修复（未提交）。`consistency.rs` 现按 `settingsPath` 收集 `lock.packages[*].hooks.added` 中登记的 Hook 字符串，只对未登记的 `.skillpack/packages` 引用报告 `leftover-hook`；新增集成测试 `consistency_accepts_registered_hooks_and_flags_unregistered_ones`（RED→GREEN），并在隐藏窗口 release 应用中复测一致性检查显示 `Everything is consistent.`。
+- **修复状态**：已修复并提交 `82c4b3b`。`consistency.rs` 现按 `settingsPath` 收集 `lock.packages[*].hooks.added` 中登记的 Hook 字符串，只对未登记的 `.skillpack/packages` 引用报告 `leftover-hook`；新增集成测试 `consistency_accepts_registered_hooks_and_flags_unregistered_ones`（RED→GREEN），并在隐藏窗口 release 应用中复测一致性检查显示 `Everything is consistent.`。
 
 ---
 
 ## 3. 已修复缺陷回归结果
 
-| 缺陷 | 验证结果 |
-|---|---|
-| D1 内容确认取消/失败后重置 | 通过：取消重开未勾选；严格模式拦截后再次安装重新弹出且 Continue 禁用 |
-| D2 严格模式拦截文案与入口 | 通过：显示 “Install blocked … Strict mode”，仅 Close / Open settings；Open settings 留在包页，关闭返回原页 |
-| D3 刷新索引后假更新横幅 | 通过：Discover 刷新 v2 后离开再进入不再显示横幅 |
-| D4 同步覆盖确认 | 通过：包详情 Sync package、技能详情 Sync 均出现覆盖确认，取消不覆盖，确认后修复 |
-| D5 AddSkill Open settings | 通过：设置以覆盖层打开，修改策略关闭后仍在审核页并即时解除阻断 |
-| D6 单技能移除文案 | 通过：显示 “Remove skill … Remove <skill> from …” |
-| D7 本地技能多目标替换与一致性 | 通过：8 个已装目标全部更新、锁 hash 更新；篡改单目标后一致性报告 hash mismatch，同步后恢复 |
-| D8 扫描主目录排除 `.skillpack` | 通过：User home 扫描 8 个目录，不含 `.skillpack` 或缓存目录 |
-| D9 自定义 Registry 读取 SKILL.md | 通过：包详情 Read 从本地归档/缓存加载正文 |
+| 缺陷                             | 验证结果                                                                                                   |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| D1 内容确认取消/失败后重置       | 通过：取消重开未勾选；严格模式拦截后再次安装重新弹出且 Continue 禁用                                       |
+| D2 严格模式拦截文案与入口        | 通过：显示 “Install blocked … Strict mode”，仅 Close / Open settings；Open settings 留在包页，关闭返回原页 |
+| D3 刷新索引后假更新横幅          | 通过：Discover 刷新 v2 后离开再进入不再显示横幅                                                            |
+| D4 同步覆盖确认                  | 通过：包详情 Sync package、技能详情 Sync 均出现覆盖确认，取消不覆盖，确认后修复                            |
+| D5 AddSkill Open settings        | 通过：设置以覆盖层打开，修改策略关闭后仍在审核页并即时解除阻断                                             |
+| D6 单技能移除文案                | 通过：显示 “Remove skill … Remove <skill> from …”                                                          |
+| D7 本地技能多目标替换与一致性    | 通过：8 个已装目标全部更新、锁 hash 更新；篡改单目标后一致性报告 hash mismatch，同步后恢复                 |
+| D8 扫描主目录排除 `.skillpack`   | 通过：User home 扫描 8 个目录，不含 `.skillpack` 或缓存目录                                                |
+| D9 自定义 Registry 读取 SKILL.md | 通过：包详情 Read 从本地归档/缓存加载正文                                                                  |
 
 日志/性能回归：
 

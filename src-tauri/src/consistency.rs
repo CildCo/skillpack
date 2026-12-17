@@ -31,6 +31,10 @@ pub struct ConsistencyReport {
     pub issues: Vec<ConsistencyIssue>,
 }
 
+fn short_hash_prefix(value: &str) -> String {
+    value.chars().take(12).collect()
+}
+
 fn normalize_key(value: &str) -> String {
     value
         .replace("\\", "/")
@@ -122,8 +126,8 @@ pub async fn check_consistency(home: &str) -> AppResult<ConsistencyReport> {
                             Some(path.clone()),
                             format!(
                                 "{name}: installed files for {target_id} do not match the lock hash (expected {}, got {})",
-                                &entry.hash[..entry.hash.len().min(12)],
-                                &actual[..actual.len().min(12)]
+                                short_hash_prefix(&entry.hash),
+                                short_hash_prefix(&actual)
                             ),
                         ),
                         Err(error) => push_issue(

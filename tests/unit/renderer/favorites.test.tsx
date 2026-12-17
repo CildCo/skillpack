@@ -195,15 +195,18 @@ describe('Favorites page', () => {
     await reloadFavorites();
     renderFavorites();
     await screen.findByText('alpha');
+    expect(screen.getByText('2 favorites')).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText('Search favorites'), {
       target: { value: 'beta' },
     });
     expect(screen.queryByText('alpha')).not.toBeInTheDocument();
     expect(screen.getByText('beta')).toBeInTheDocument();
+    expect(screen.getByText('1 favorite')).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText('Search favorites'), {
       target: { value: 'nothing' },
     });
     expect(screen.getByText('No matching favorites')).toBeInTheDocument();
+    expect(screen.getByText('0 favorites')).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Clear search' })[0]);
     expect(await screen.findByText('alpha')).toBeInTheDocument();
   });

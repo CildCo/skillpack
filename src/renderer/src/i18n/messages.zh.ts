@@ -1101,6 +1101,7 @@ export const zh: Record<MessageKey, string> = {
   'activity.event.skillsVerify': '验证 {skill}（{target}）：{status}{cached}',
   'activity.event.contentChecked':
     '内容检查：{name}（需复查 {review}，关注 {notice}）',
+  'activity.event.contentCheckedFailed': '内容检查失败：{name}（{error}）',
   'activity.event.contentPersist': '无法保存 {name} 的检查结果',
   'activity.event.agentsProbe':
     '检测 Agent（可用 {available}，冲突 {conflicts}，{ms} ms）',

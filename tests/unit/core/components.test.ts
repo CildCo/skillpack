@@ -95,6 +95,7 @@ describe('copyComponentFiles', () => {
 
 describe('hooks', () => {
   it('rewrites the plugin root and merges into settings, then restores', async () => {
+    const pluginRootToken = ['$', '{CLAUDE_PLUGIN_ROOT}'].join('');
     const home = await mkdtemp(join(process.cwd(), 'tmp', 'comp-home-'));
     const root = join(home, 'pkg');
     await mkdir(join(root, 'hooks'), { recursive: true });
@@ -107,7 +108,7 @@ describe('hooks', () => {
               hooks: [
                 {
                   type: 'command',
-                  command: '"${CLAUDE_PLUGIN_ROOT}/hooks/run.cmd" start',
+                  command: `"${pluginRootToken}/hooks/run.cmd" start`,
                 },
               ],
             },
@@ -126,6 +127,7 @@ describe('hooks', () => {
     );
     const manifest = await readHooksManifest(root);
     expect(manifest).not.toBeNull();
+    if (!manifest) throw new Error('manifest expected');
     const runtime = await copyPackageRuntime({
       home,
       packageId: 'demo-package',
@@ -135,7 +137,7 @@ describe('hooks', () => {
       home,
       packageDir: root,
       runtimePath: runtime,
-      manifest: manifest!,
+      manifest,
     });
     const settings = JSON.parse(
       await readFile(join(home, '.claude', 'settings.json'), 'utf8'),
@@ -145,7 +147,7 @@ describe('hooks', () => {
     expect(settings.hooks.SessionStart).toHaveLength(2);
     const ours = settings.hooks.SessionStart[1].hooks[0].command;
     expect(ours).toContain(runtime.replace(/\\/g, '/'));
-    expect(ours).not.toContain('${CLAUDE_PLUGIN_ROOT}');
+    expect(ours).not.toContain(pluginRootToken);
 
     await uninstallHooks({
       settingsPath: installed.settingsPath,

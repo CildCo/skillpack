@@ -6,7 +6,8 @@ use crate::lockfile::{read_lock, write_lock};
 use crate::process_lock::with_process_lock;
 use crate::targets::{all_targets, resolve_skills_dir, TargetDefinition};
 use crate::types::{
-    InstalledSkill, LockEntry, LockFile, RemoveSkillResult, RemoveTargetResult, SyncResult,
+    InstalledSkill, LockEntry, LockFile, RemoveSkillResult, RemoveTargetResult, SkillpackConfig,
+    SyncResult,
 };
 use crate::util::cmp_names;
 use futures_util::future::join_all;
@@ -19,6 +20,28 @@ async fn dir_matches_hash(dir: &str, expected_hash: &str) -> bool {
         return false;
     }
     matches!(hash_skill_dir(dir).await, Ok(hash) if hash == expected_hash)
+}
+
+async fn target_drifted(
+    entry: &LockEntry,
+    lock_name: &str,
+    target_id: &str,
+    targets: &[TargetDefinition],
+    home: &str,
+    config: &SkillpackConfig,
+) -> bool {
+    let Some(target) = targets.iter().find(|item| item.id == target_id) else {
+        return false;
+    };
+    let skills_dir = resolve_skills_dir(target, home, config);
+    let install_name = entry
+        .installed_as
+        .as_ref()
+        .and_then(|map| map.get(target_id))
+        .cloned()
+        .unwrap_or_else(|| lock_name.to_string());
+    let dir = Path::new(&skills_dir).join(install_name);
+    !dir_matches_hash(&dir.to_string_lossy(), &entry.hash).await
 }
 
 pub async fn list_installed(home: &str) -> AppResult<Vec<InstalledSkill>> {
@@ -469,6 +492,21 @@ pub async fn sync_skills(options: SyncOptions) -> AppResult<Vec<SyncResult>> {
                 .map(|source| source.hash != entry.hash)
                 .unwrap_or(false);
             if source_changed {
+                let mut drifted = BTreeMap::new();
+                for target_id in &entry.targets {
+                    drifted.insert(
+                        target_id.clone(),
+                        target_drifted(
+                            entry,
+                            name,
+                            target_id,
+                            &targets,
+                            &options.home,
+                            &config,
+                        )
+                        .await,
+                    );
+                }
                 match add_skill(InstallOptions {
                     home: options.home.clone(),
                     source_path: entry.source_path.clone(),
@@ -485,10 +523,13 @@ pub async fn sync_skills(options: SyncOptions) -> AppResult<Vec<SyncResult>> {
                         for result in install_results {
                             results.push(SyncResult {
                                 name: name.clone(),
-                                target_id: result.target_id,
+                                target_id: result.target_id.clone(),
                                 ok: result.ok,
                                 message: result.message,
-                                drift: true,
+                                drift: drifted
+                                    .get(&result.target_id)
+                                    .copied()
+                                    .unwrap_or(false),
                             });
                         }
                     }
@@ -499,7 +540,7 @@ pub async fn sync_skills(options: SyncOptions) -> AppResult<Vec<SyncResult>> {
                                 target_id: target_id.clone(),
                                 ok: false,
                                 message: error.message.clone(),
-                                drift: true,
+                                drift: drifted.get(target_id).copied().unwrap_or(false),
                             });
                         }
                     }

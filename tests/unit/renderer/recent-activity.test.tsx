@@ -74,6 +74,29 @@ describe('RecentActivity', () => {
     await waitFor(() => expect(recentActivity).toHaveBeenCalledTimes(2));
   });
 
+  it('shows the error reason for failed content checks', async () => {
+    mockActivity([
+      {
+        time: '2026-12-17T00:00:04Z',
+        level: 'warn',
+        event: 'content.checked',
+        actionId: 'feed1234',
+        data: {
+          name: 'local-risky',
+          review: 0,
+          notice: 0,
+          error: { name: 'Error', message: 'permission denied' },
+        },
+      },
+    ]);
+    renderWithI18n(<RecentActivity />, 'en');
+    expect(
+      await screen.findByText(
+        'Content check failed: local-risky (permission denied)',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('shows empty and error states', async () => {
     mockActivity([]);
     const { unmount } = renderWithI18n(<RecentActivity />, 'en');

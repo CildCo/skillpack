@@ -29,12 +29,12 @@
 
 skillpack 把这些流程收进一个本地桌面应用：
 
-| | 没有 skillpack | 使用 skillpack |
-| --- | --- | --- |
-| **安装** | 逐个复制到每个 Agent 目录 | 自动检测目标，一次安装到多个 Agent |
-| **检查** | 打开文件自己判断内容 | 集中查看能力、脚本、Hook 和需要留意的地方 |
-| **更新** | 手动重新下载并覆盖副本 | 确认后统一更新，失败时自动保留旧版本 |
-| **管理** | 记住路径和调用命令 | 在一个窗口查看版本、同步状态、冲突和调用命令 |
+|          | 没有 skillpack            | 使用 skillpack                               |
+| -------- | ------------------------- | -------------------------------------------- |
+| **安装** | 逐个复制到每个 Agent 目录 | 自动检测目标，一次安装到多个 Agent           |
+| **检查** | 打开文件自己判断内容      | 集中查看能力、脚本、Hook 和需要留意的地方    |
+| **更新** | 手动重新下载并覆盖副本    | 确认后统一更新，失败时自动保留旧版本         |
+| **管理** | 记住路径和调用命令        | 在一个窗口查看版本、同步状态、冲突和调用命令 |
 
 ## 功能特性
 
@@ -105,16 +105,16 @@ skillpack 把这些流程收进一个本地桌面应用：
 
 skillpack 支持管理 8 个编程 Agent 的技能。每个 Agent 的技能目录会按 skillpack 配置、工具官方环境变量、默认用户目录的顺序解析。
 
-| Agent | 用户级技能目录 | 环境变量覆盖 |
-| --- | --- | --- |
-| Claude Code | `~/.claude/skills` | `CLAUDE_CONFIG_DIR` |
-| Codex | `~/.agents/skills`、`~/.codex/skills` | `CODEX_HOME` |
-| OpenCode | `~/.config/opencode/skills`、`~/.agents/skills` | `XDG_CONFIG_HOME` |
-| Gemini CLI | `~/.gemini/skills`、`~/.agents/skills` | `GEMINI_CLI_HOME` |
-| Grok | `~/.grok/skills`、`~/.agents/skills` | `GROK_HOME` |
-| OpenClaw | `~/.openclaw/skills`、`~/.agents/skills`、workspace 技能目录 | 由自身配置解析 |
-| Hermes | 默认 profile 目录（Windows 为 `%LOCALAPPDATA%\hermes\skills`） | `HERMES_HOME` |
-| Pi | `~/.pi/agent/skills`、`~/.agents/skills` | `PI_CODING_AGENT_DIR` |
+| Agent       | 用户级技能目录                                                 | 环境变量覆盖          |
+| ----------- | -------------------------------------------------------------- | --------------------- |
+| Claude Code | `~/.claude/skills`                                             | `CLAUDE_CONFIG_DIR`   |
+| Codex       | `~/.agents/skills`、`~/.codex/skills`                          | `CODEX_HOME`          |
+| OpenCode    | `~/.config/opencode/skills`、`~/.agents/skills`                | `XDG_CONFIG_HOME`     |
+| Gemini CLI  | `~/.gemini/skills`、`~/.agents/skills`                         | `GEMINI_CLI_HOME`     |
+| Grok        | `~/.grok/skills`、`~/.agents/skills`                           | `GROK_HOME`           |
+| OpenClaw    | `~/.openclaw/skills`、`~/.agents/skills`、workspace 技能目录   | 由自身配置解析        |
+| Hermes      | 默认 profile 目录（Windows 为 `%LOCALAPPDATA%\hermes\skills`） | `HERMES_HOME`         |
+| Pi          | `~/.pi/agent/skills`、`~/.agents/skills`                       | `PI_CODING_AGENT_DIR` |
 
 完整目录说明、不同入口差异和注意事项见 [Agent 路径与入口](docs/agents.zh-CN.md)。
 
@@ -122,11 +122,11 @@ skillpack 支持管理 8 个编程 Agent 的技能。每个 Agent 的技能目�
 
 [**下载最新 Windows x64 安装包**](https://github.com/CildCo/skillpack/releases/latest)
 
-| 项目 | 说明 |
-| --- | --- |
-| 系统 | Windows 10 或 Windows 11，x64 |
-| 运行环境 | Microsoft Edge WebView2 Runtime |
-| 安装方式 | NSIS 安装程序，按当前用户安装 |
+| 项目     | 说明                                                           |
+| -------- | -------------------------------------------------------------- |
+| 系统     | Windows 10 或 Windows 11，x64                                  |
+| 运行环境 | Microsoft Edge WebView2 Runtime                                |
+| 安装方式 | NSIS 安装程序，按当前用户安装                                  |
 | 校验文件 | Releases 页面提供的 `skillpack_<version>_x64-setup.exe.sha256` |
 
 下载后可以校验安装包：

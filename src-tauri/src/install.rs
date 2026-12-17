@@ -5,7 +5,7 @@ use crate::lockfile::{read_lock, write_lock};
 use crate::manifest::validate_skill_dir;
 use crate::process_lock::with_process_lock;
 use crate::targets::{all_targets, resolve_skills_dir};
-use crate::types::{ContentProfile, InstallResult, LockEntry, LockSource, SkillSource};
+use crate::types::{ContentProfile, InstallResult, LockEntry, LockFile, LockSource, SkillSource};
 use crate::util::now_iso;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -38,6 +38,22 @@ pub fn short_hash(input: &str) -> String {
     let mut hash = Sha256::new();
     hash.update(input.as_bytes());
     hex::encode(hash.finalize())[..8].to_string()
+}
+
+pub(crate) fn resolve_lock_key(
+    lock: &LockFile,
+    skill_name: &str,
+    skill_hash: &str,
+    identity: &str,
+) -> String {
+    if let Some(same_name) = lock.skills.get(skill_name) {
+        if same_name.hash != skill_hash
+            && identity_of(Some(&same_name.source), &same_name.source_path) != identity
+        {
+            return format!("{skill_name}--{}", short_hash(identity));
+        }
+    }
+    skill_name.to_string()
 }
 
 async fn path_exists(path: &Path) -> bool {
@@ -119,14 +135,7 @@ async fn add_skill_unlocked(options: InstallOptions) -> AppResult<Vec<InstallRes
     let skill = inspect_skill(&options.source_path).await?;
     let mut lock = read_lock(&options.home).await?;
     let identity = identity_of(options.source.as_ref(), &options.source_path);
-    let mut lock_key = skill.name.clone();
-    if let Some(same_name) = lock.skills.get(&skill.name) {
-        if same_name.hash != skill.hash
-            && identity_of(Some(&same_name.source), &same_name.source_path) != identity
-        {
-            lock_key = format!("{0}--{1}", skill.name, short_hash(&identity));
-        }
-    }
+    let lock_key = resolve_lock_key(&lock, &skill.name, &skill.hash, &identity);
     let existing = lock.skills.get(&lock_key).cloned();
     if let Some(existing) = &existing {
         if existing.hash != skill.hash && !options.force {

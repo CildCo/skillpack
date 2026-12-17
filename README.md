@@ -29,12 +29,12 @@ Coding agents each keep their skills in their own folders. Installing one skill 
 
 skillpack turns that into one local desktop workflow:
 
-| | Without skillpack | With skillpack |
-| --- | --- | --- |
-| **Installing** | Copy folders into each Agent one by one | Detect targets and install to several Agents at once |
-| **Checking** | Open files and guess what a skill contains | Review capabilities, scripts, hooks, and flagged patterns in one place |
-| **Updating** | Re-download and overwrite copies by hand | Confirm explicit updates with rollback on failure |
-| **Managing** | Remember paths and invocation commands | See versions, sync state, conflicts, and commands from one window |
+|                | Without skillpack                          | With skillpack                                                         |
+| -------------- | ------------------------------------------ | ---------------------------------------------------------------------- |
+| **Installing** | Copy folders into each Agent one by one    | Detect targets and install to several Agents at once                   |
+| **Checking**   | Open files and guess what a skill contains | Review capabilities, scripts, hooks, and flagged patterns in one place |
+| **Updating**   | Re-download and overwrite copies by hand   | Confirm explicit updates with rollback on failure                      |
+| **Managing**   | Remember paths and invocation commands     | See versions, sync state, conflicts, and commands from one window      |
 
 ## Features
 
@@ -105,16 +105,16 @@ skillpack turns that into one local desktop workflow:
 
 skillpack manages skills for eight coding agents. Each directory is resolved from skillpack configuration, the tool's official environment override, or the default user folder.
 
-| Agent | User-level skills directory | Environment override |
-| --- | --- | --- |
-| Claude Code | `~/.claude/skills` | `CLAUDE_CONFIG_DIR` |
-| Codex | `~/.agents/skills`, `~/.codex/skills` | `CODEX_HOME` |
-| OpenCode | `~/.config/opencode/skills`, `~/.agents/skills` | `XDG_CONFIG_HOME` |
-| Gemini CLI | `~/.gemini/skills`, `~/.agents/skills` | `GEMINI_CLI_HOME` |
-| Grok | `~/.grok/skills`, `~/.agents/skills` | `GROK_HOME` |
-| OpenClaw | `~/.openclaw/skills`, `~/.agents/skills`, workspace skills | Resolved from its own configuration |
-| Hermes | Default profile directory (`%LOCALAPPDATA%\hermes\skills` on Windows) | `HERMES_HOME` |
-| Pi | `~/.pi/agent/skills`, `~/.agents/skills` | `PI_CODING_AGENT_DIR` |
+| Agent       | User-level skills directory                                           | Environment override                |
+| ----------- | --------------------------------------------------------------------- | ----------------------------------- |
+| Claude Code | `~/.claude/skills`                                                    | `CLAUDE_CONFIG_DIR`                 |
+| Codex       | `~/.agents/skills`, `~/.codex/skills`                                 | `CODEX_HOME`                        |
+| OpenCode    | `~/.config/opencode/skills`, `~/.agents/skills`                       | `XDG_CONFIG_HOME`                   |
+| Gemini CLI  | `~/.gemini/skills`, `~/.agents/skills`                                | `GEMINI_CLI_HOME`                   |
+| Grok        | `~/.grok/skills`, `~/.agents/skills`                                  | `GROK_HOME`                         |
+| OpenClaw    | `~/.openclaw/skills`, `~/.agents/skills`, workspace skills            | Resolved from its own configuration |
+| Hermes      | Default profile directory (`%LOCALAPPDATA%\hermes\skills` on Windows) | `HERMES_HOME`                       |
+| Pi          | `~/.pi/agent/skills`, `~/.agents/skills`                              | `PI_CODING_AGENT_DIR`               |
 
 Full directory notes, surface differences, and caveats: [Agent paths and surfaces](docs/agents.md).
 
@@ -122,12 +122,12 @@ Full directory notes, surface differences, and caveats: [Agent paths and surface
 
 [**Download the latest Windows x64 installer**](https://github.com/CildCo/skillpack/releases/latest)
 
-| Requirement | Details |
-| --- | --- |
-| OS | Windows 10 or Windows 11, x64 |
-| Runtime | Microsoft Edge WebView2 Runtime |
-| Installer | NSIS setup, per-user install |
-| Checksum | `skillpack_<version>_x64-setup.exe.sha256` on the Releases page |
+| Requirement | Details                                                         |
+| ----------- | --------------------------------------------------------------- |
+| OS          | Windows 10 or Windows 11, x64                                   |
+| Runtime     | Microsoft Edge WebView2 Runtime                                 |
+| Installer   | NSIS setup, per-user install                                    |
+| Checksum    | `skillpack_<version>_x64-setup.exe.sha256` on the Releases page |
 
 Verify a downloaded installer:
 
