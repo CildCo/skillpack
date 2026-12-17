@@ -25,7 +25,7 @@ sources:
     repo: tradermonty/claude-trading-skills
     ref: main
     tier: community
-    include: ["**/SKILL.md"]
+    include: ["skills/**", "plugins/**"]
     categories: [finance]
     compatibility: { claude: native, codex: unknown, continue: unknown }
   - id: alirezarezvani-claude-skills
@@ -171,9 +171,72 @@ sources:
   - id: othmanadi-planning-with-files
     type: github-repo
     repo: OthmanAdi/planning-with-files
-    ref: main
+    ref: master
     tier: community
     minStars: 1000
     include: [".agents/skills/**"]
+    categories: [productivity]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: mattpocock-skills
+    type: github-repo
+    repo: mattpocock/skills
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["skills/**"]
+    categories: [engineering]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: emilkowalski-skills
+    type: github-repo
+    repo: emilkowalski/skills
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["skills/**"]
+    categories: [design, engineering]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: cloudflare-security-audit-skill
+    type: github-repo
+    repo: cloudflare/security-audit-skill
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["skills/**"]
+    categories: [security]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: wshobson-agents
+    type: github-repo
+    repo: wshobson/agents
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["**/SKILL.md"]
+    categories: [engineering]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: phuryn-pm-skills
+    type: github-repo
+    repo: phuryn/pm-skills
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["**/SKILL.md"]
+    categories: [productivity]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: blader-humanizer
+    type: github-repo
+    repo: blader/humanizer
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["skills/**"]
+    categories: [productivity]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: ayghri-i-have-adhd
+    type: github-repo
+    repo: ayghri/i-have-adhd
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["skills/**"]
     categories: [productivity]
     compatibility: { claude: native, codex: unknown, continue: unknown }
