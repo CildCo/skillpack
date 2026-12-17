@@ -34,7 +34,7 @@ impl Default for AgentProbeConfig {
     fn default() -> Self {
         Self {
             timeout_ms: crate::agents::PROBE_TIMEOUT_MS,
-            concurrency: 3,
+            concurrency: 4,
             success_ttl_ms: 24 * 60 * 60 * 1000,
             retry_delays_ms: vec![30_000, 60_000, 300_000, 1_800_000],
         }
@@ -125,6 +125,7 @@ struct ProbeJob {
 struct TargetPlan {
     status: AgentStatus,
     jobs: Vec<ProbeJob>,
+    reused: usize,
 }
 
 fn probe_cache_path(home: &str) -> PathBuf {
@@ -210,12 +211,15 @@ fn needs_probe(
     force: bool,
     now_ms: u64,
 ) -> bool {
-    if force || candidate.fingerprint.is_none() {
+    if candidate.fingerprint.is_none() {
         return true;
     }
     let Some(entry) = entry else {
         return true;
     };
+    if force {
+        return !entry.runnable;
+    }
     if entry.runnable {
         now_ms.saturating_sub(entry.checked_at_ms) >= config.success_ttl_ms
     } else {
@@ -336,6 +340,7 @@ fn plan_target_with_candidates(
 ) -> TargetPlan {
     let mut installations = Vec::new();
     let mut jobs = Vec::new();
+    let mut reused = 0usize;
     for candidate in &candidates {
         let entry = matching_entry(cache, candidate);
         installations.push(candidate.installation(entry));
@@ -348,10 +353,16 @@ fn plan_target_with_candidates(
                 source: candidate.source.clone(),
                 is_path_default: candidate.is_path_default,
             });
+        } else if entry.map(|item| item.runnable).unwrap_or(false) {
+            reused += 1;
         }
     }
     let status = build_status(target, has_cli_spec, &installations);
-    TargetPlan { status, jobs }
+    TargetPlan {
+        status,
+        jobs,
+        reused,
+    }
 }
 
 fn plan_target(
@@ -473,7 +484,7 @@ impl AgentProbeService {
         &self,
         targets: Vec<TargetStatus>,
         force: bool,
-    ) -> (AgentProbeResult, Vec<ProbeJob>) {
+    ) -> (AgentProbeResult, Vec<ProbeJob>, usize) {
         self.ensure_cache_loaded();
         let now_ms = now_millis() as u64;
         let cache = self
@@ -484,9 +495,11 @@ impl AgentProbeService {
             .unwrap_or_default();
         let mut agents = Vec::new();
         let mut jobs = Vec::new();
+        let mut reused = 0usize;
         for target in &targets {
             let plan = plan_target(target, &self.state.config, &cache, force, now_ms);
             jobs.extend(plan.jobs);
+            reused += plan.reused;
             agents.push(plan.status);
         }
         let result = AgentProbeResult {
@@ -494,13 +507,13 @@ impl AgentProbeService {
             agents,
             refreshing: !jobs.is_empty(),
         };
-        (result, jobs)
+        (result, jobs, reused)
     }
 
     async fn rebuild_snapshot(
         &self,
         force: bool,
-    ) -> AppResult<(AgentProbeResult, Vec<ProbeJob>)> {
+    ) -> AppResult<(AgentProbeResult, Vec<ProbeJob>, usize)> {
         let config = load_config(&self.state.home).await?;
         let targets = detect_targets(&self.state.home, Some(&config)).await?;
         Ok(self.build_plan(targets, force))
@@ -559,10 +572,10 @@ impl AgentProbeService {
         }
     }
 
-    async fn run_jobs(&self, jobs: Vec<ProbeJob>) -> usize {
+    async fn run_jobs(&self, jobs: Vec<ProbeJob>) -> (usize, Vec<AgentInstallation>) {
         let count = jobs.len();
         if jobs.is_empty() {
-            return 0;
+            return (0, Vec::new());
         }
         let timeout_ms = self.state.config.timeout_ms;
         let concurrency = self.state.config.concurrency.max(1);
@@ -581,17 +594,38 @@ impl AgentProbeService {
             .buffer_unordered(concurrency)
             .collect::<Vec<_>>()
             .await;
+        let issues: Vec<AgentInstallation> = results
+            .iter()
+            .map(|(_, installation)| installation.clone())
+            .filter(|installation| !installation.runnable || installation.version.is_none())
+            .collect();
         self.record_results(results).await;
-        count
+        (count, issues)
     }
 
     async fn run_cycle_locked(
         &self,
         jobs: Vec<ProbeJob>,
         started: std::time::Instant,
+        force: bool,
+        reused: usize,
     ) -> AppResult<AgentProbeResult> {
-        let probed = self.run_jobs(jobs).await;
-        let (mut snapshot, remaining) = self.rebuild_snapshot(false).await?;
+        let (probed, issues) = self.run_jobs(jobs).await;
+        for issue in &issues {
+            self.state.logger.log(
+                "warn",
+                "agents.probe.issue",
+                json!({
+                    "path": issue.path,
+                    "source": issue.source,
+                    "errorKind": issue.error_kind,
+                    "error": issue.error,
+                    "version": issue.version,
+                }),
+                None,
+            );
+        }
+        let (mut snapshot, remaining, _) = self.rebuild_snapshot(false).await?;
         snapshot.refreshing = !remaining.is_empty();
         self.store_snapshot(snapshot.clone());
         self.emit_update(&snapshot);
@@ -609,6 +643,8 @@ impl AgentProbeService {
                 "available": available,
                 "conflicts": conflicts,
                 "probed": probed,
+                "reused": reused,
+                "force": force,
                 "fromCache": probed == 0,
                 "refreshing": snapshot.refreshing,
                 "durationMs": started.elapsed().as_millis(),
@@ -638,11 +674,13 @@ impl AgentProbeService {
             let step: AppResult<bool> = {
                 let _guard = self.state.refresh_lock.lock().await;
                 async {
-                    let (_, jobs) = self.rebuild_snapshot(false).await?;
+                    let (_, jobs, reused) = self.rebuild_snapshot(false).await?;
                     if jobs.is_empty() {
                         return Ok(false);
                     }
-                    let snapshot = self.run_cycle_locked(jobs, started).await?;
+                    let snapshot = self
+                        .run_cycle_locked(jobs, started, false, reused)
+                        .await?;
                     Ok(snapshot.refreshing)
                 }
                 .await
@@ -670,17 +708,19 @@ impl AgentProbeService {
             let seen = self.state.forced_cycles.load(Ordering::SeqCst);
             let _guard = self.state.refresh_lock.lock().await;
             if self.state.forced_cycles.load(Ordering::SeqCst) > seen {
-                let (mut snapshot, remaining) = self.rebuild_snapshot(false).await?;
+                let (mut snapshot, remaining, _) = self.rebuild_snapshot(false).await?;
                 snapshot.refreshing = !remaining.is_empty();
                 self.store_snapshot(snapshot.clone());
                 return Ok(snapshot);
             }
-            let (_, jobs) = self.rebuild_snapshot(true).await?;
-            let snapshot = self.run_cycle_locked(jobs, started).await?;
+            let (_, jobs, reused) = self.rebuild_snapshot(true).await?;
+            let snapshot = self
+                .run_cycle_locked(jobs, started, true, reused)
+                .await?;
             self.state.forced_cycles.fetch_add(1, Ordering::SeqCst);
             return Ok(snapshot);
         }
-        let (mut snapshot, jobs) = self.rebuild_snapshot(false).await?;
+        let (mut snapshot, jobs, _) = self.rebuild_snapshot(false).await?;
         snapshot.refreshing = !jobs.is_empty();
         self.store_snapshot(snapshot.clone());
         if !jobs.is_empty() {
@@ -926,6 +966,60 @@ mod tests {
             20_000,
         );
         assert_eq!(forced.jobs.len(), 1);
+    }
+
+    #[test]
+    fn forced_plan_reuses_successful_unchanged_fingerprint() {
+        let config = AgentProbeConfig::default();
+        let item = candidate("/bin/claude", 50);
+        let cache = cache_with(&item.cache_key, entry(true, 10_000));
+        let forced = plan_target_with_candidates(
+            &target("claude"),
+            true,
+            vec![item.clone()],
+            &config,
+            &cache,
+            true,
+            20_000,
+        );
+        assert!(forced.jobs.is_empty());
+        assert_eq!(forced.status.status, "installed");
+        assert_eq!(forced.reused, 1);
+
+        let mut changed = item;
+        changed.fingerprint = Some(FileFingerprint {
+            size: 100,
+            mtime_ns: 60,
+        });
+        let fingerprint_changed = plan_target_with_candidates(
+            &target("claude"),
+            true,
+            vec![changed],
+            &config,
+            &cache,
+            true,
+            20_000,
+        );
+        assert_eq!(fingerprint_changed.jobs.len(), 1);
+        assert_eq!(fingerprint_changed.reused, 0);
+    }
+
+    #[test]
+    fn forced_plan_retries_cached_failure() {
+        let config = AgentProbeConfig::default();
+        let item = candidate("/bin/pi", 50);
+        let cache = cache_with(&item.cache_key, entry(false, 10_000));
+        let forced = plan_target_with_candidates(
+            &target("pi"),
+            true,
+            vec![item],
+            &config,
+            &cache,
+            true,
+            20_000,
+        );
+        assert_eq!(forced.jobs.len(), 1);
+        assert_eq!(forced.reused, 0);
     }
 
     #[test]
