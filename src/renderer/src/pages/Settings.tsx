@@ -38,8 +38,8 @@ import { AsyncButton } from '../components/AsyncButton';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { RecentActivity } from '../components/RecentActivity';
 import { EmptyState } from '../components/EmptyState';
+import { RecentActivity } from '../components/RecentActivity';
 import { RegistrySources } from '../components/RegistrySources';
 import { SearchField } from '../components/SearchField';
 import { SettingsRow } from '../components/SettingsRow';
@@ -47,12 +47,12 @@ import { SettingsGroup, SettingsSection } from '../components/SettingsSection';
 import { countKey, formatDateTime, type MessageKey, useI18n } from '../i18n';
 import { invalidateInstalledData } from '../installed-store';
 import { applyTheme } from '../lib/theme';
-import { notifyConfigChanged } from '../settings-events';
 import {
   clearRegistryIndex,
   clearRegistryStatus,
   loadRegistryStatus,
 } from '../registry-store';
+import { notifyConfigChanged } from '../settings-events';
 import { clearRegistryTranslations } from '../translation-store';
 import { resetAgentsSessionCache } from './agentsSession';
 

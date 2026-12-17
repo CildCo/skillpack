@@ -23,7 +23,7 @@ export function ContentConfirmDialog({
 
   useEffect(() => {
     if (open) setAck(false);
-  }, [open, content?.contentHash]);
+  }, [open]);
 
   return (
     <Dialog.Root

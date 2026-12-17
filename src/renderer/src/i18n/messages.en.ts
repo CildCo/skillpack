@@ -1178,7 +1178,7 @@ export const en = {
   'activity.event.skillsRemove': 'Removed skill {name} ({removed} targets)',
   'activity.event.skillsSync': 'Synced skills ({ok} ok, {drift} local edits overwritten)',
   'activity.event.skillsUpdate': 'Updated package ({updated} updated, {failed} failed)',
-  'activity.event.skillsVerify': 'Verified {skill} on {target}: {status}{cached}',
+  'activity.event.skillsVerify': 'Host check {skill} on {target}: {status}{cached}',
   'activity.event.contentChecked': 'Content check: {name} (review {review}, notice {notice})',
   'activity.event.contentPersist': 'Could not save check result for {name}',
   'activity.event.agentsProbe': 'Checked agents ({available} available, {conflicts} conflicts, {ms} ms)',

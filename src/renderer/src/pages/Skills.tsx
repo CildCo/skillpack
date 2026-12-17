@@ -1590,7 +1590,9 @@ export function Skills() {
                 variant="secondary"
                 busy={pending}
                 disabled={detailPackage.skills.length === 0}
-                onClick={() => requestSyncForKeys([packageKey(detailPackage.id)])}
+                onClick={() =>
+                  requestSyncForKeys([packageKey(detailPackage.id)])
+                }
               >
                 <RefreshCw size={16} aria-hidden="true" />
                 {t('skills.syncPackage')}
@@ -1759,7 +1761,9 @@ export function Skills() {
                   <AsyncButton
                     variant="secondary"
                     busy={pending}
-                    onClick={() => requestSyncForKeys([skillKey(detailSkill.name)])}
+                    onClick={() =>
+                      requestSyncForKeys([skillKey(detailSkill.name)])
+                    }
                   >
                     <RefreshCw size={16} aria-hidden="true" />
                     {t('skills.sync')}

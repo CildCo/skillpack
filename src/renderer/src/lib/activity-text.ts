@@ -57,9 +57,7 @@ export function describeActivity(
       return {
         title: t('activity.event.registryInstall', {
           ok: count(d.ok),
-          failed: Array.isArray(d.failed)
-            ? d.failed.length
-            : count(d.failed),
+          failed: Array.isArray(d.failed) ? d.failed.length : count(d.failed),
           transport: text(d.acquiredBy) || '—',
         }),
       };

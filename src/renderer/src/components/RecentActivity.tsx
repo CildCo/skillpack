@@ -60,11 +60,11 @@ export function RecentActivity() {
         </p>
       ) : (
         <ul className="space-y-2">
-          {entries.map((entry, index) => {
+          {entries.map((entry) => {
             const description = describeActivity(entry, t);
             return (
               <li
-                key={`${entry.time}-${entry.event}-${index}`}
+                key={`${entry.time}-${entry.event}-${entry.actionId ?? ''}-${description.title}`}
                 className="rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-panel)] px-3 py-2 text-sm"
               >
                 <div className="flex flex-wrap items-center gap-2">

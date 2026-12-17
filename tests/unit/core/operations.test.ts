@@ -208,6 +208,7 @@ describe('operations', () => {
         targetId: 'claude',
         ok: false,
         message: 'skill not installed',
+        drift: false,
       },
     ]);
   });
