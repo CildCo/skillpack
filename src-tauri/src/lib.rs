@@ -121,6 +121,13 @@ pub fn run() {
             let handle = app.handle().clone();
             let state = app.state::<AppState>();
             state.agent_probe.attach(handle.clone());
+            let hidden_for_tests = std::env::var("SKILLPACK_E2E_HIDDEN").ok().as_deref() == Some("1")
+                || std::env::args().any(|arg| arg == "--hidden");
+            if !hidden_for_tests {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                }
+            }
             let panic_home = state.home.clone();
             let default_hook = std::panic::take_hook();
             std::panic::set_hook(Box::new(move |info| {

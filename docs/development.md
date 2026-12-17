@@ -45,3 +45,7 @@ npm run registry:gate
 ```
 
 See [registry/README.md](../registry/README.md) for source configuration and publishing.
+
+## Hidden window for automated UI tests
+
+The main window is created hidden and shown during startup. For automated UI tests on Windows, set `SKILLPACK_E2E_HIDDEN=1` (or pass `--hidden`) to skip `show()`, so the test window never appears, takes focus, or flashes in the taskbar. WebView2 still initializes and remains controllable through remote debugging (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port> --remote-allow-origins=*`); production runs are unaffected because the flag defaults off.

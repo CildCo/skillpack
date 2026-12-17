@@ -45,3 +45,7 @@ npm run registry:gate
 ```
 
 来源配置和发布流程见 [registry/README.md](../registry/README.md)。
+
+## 自动化 UI 测试隐藏窗口
+
+主窗口默认以隐藏状态创建，并在启动流程中显示。在 Windows 上做自动化 UI 测试时，可设置环境变量 `SKILLPACK_E2E_HIDDEN=1`（或传入 `--hidden` 启动参数）跳过 `show()`，测试窗口不会出现、抢焦点或在任务栏闪烁。WebView2 仍会正常初始化，并可通过远程调试控制（`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port> --remote-allow-origins=*`）；未设置该变量时生产运行行为不受影响。
