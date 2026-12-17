@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-16T02:46:56.586Z",
-  "entryCount": 702,
+  "generatedAt": "2026-12-17T09:01:23.983Z",
+  "entryCount": 792,
   "skipped": [],
   "dropped": [
     {
@@ -181,14 +181,6 @@
   ],
   "failures": [
     {
-      "repo": "tradermonty/claude-trading-skills/examples/weekly-trade-strategy/.claude/skills/economic-calendar-fetcher",
-      "message": "Nested mappings are not allowed in compact mappings at line 2, column 14:\n\ndescription: Fetch upcoming economic events and data releases using FMP API. Re…\n             ^\n"
-    },
-    {
-      "repo": "tradermonty/claude-trading-skills/examples/weekly-trade-strategy/skills/economic-calendar-fetcher",
-      "message": "Nested mappings are not allowed in compact mappings at line 2, column 14:\n\ndescription: Fetch upcoming economic events and data releases using FMP API. Re…\n             ^\n"
-    },
-    {
       "repo": "mrgoonie/claudekit-skills/.claude/skills/claude-code",
       "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
     },
@@ -239,10 +231,6 @@
     {
       "repo": "bear2u/my-skills/skills/meta-prompt-generator",
       "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
-    },
-    {
-      "repo": "OthmanAdi/planning-with-files",
-      "message": "GitHub commit lookup failed for OthmanAdi/planning-with-files@main: 422"
     }
   ]
 }
