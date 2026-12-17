@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { addSkill } from '../../../src/core/install.js';
 import { readLock } from '../../../src/core/lockfile.js';
+import { syncSkills } from '../../../src/core/operations.js';
 import { opsLockPath } from '../../../src/core/process-lock.js';
 import { makeTempHome } from '../../helpers/temp-home.js';
 
@@ -212,5 +213,89 @@ describe('addSkill', () => {
     });
     expect(results.every((result) => result.ok)).toBe(true);
     expect(existsSync(opsLockPath(home))).toBe(false);
+  });
+
+  it('replaces a changed local skill across all installed targets', async () => {
+    const home = makeTempHome();
+    const source = makeSkill(home);
+    await addSkill({
+      home,
+      sourcePath: source,
+      targetIds: ['claude', 'codex'],
+    });
+    writeFileSync(
+      join(source, 'SKILL.md'),
+      '---\nname: demo-skill\ndescription: changed\n---\n',
+    );
+    const results = await addSkill({
+      home,
+      sourcePath: source,
+      targetIds: ['claude'],
+      force: true,
+    });
+    expect(results.every((result) => result.ok)).toBe(true);
+    expect(results.some((result) => result.targetId === 'codex')).toBe(true);
+    const lock = await readLock(home);
+    expect(lock.skills['demo-skill'].targets).toEqual(['claude', 'codex']);
+    for (const target of ['.claude', '.codex']) {
+      expect(
+        readFileSync(
+          join(home, target, 'skills', 'demo-skill', 'SKILL.md'),
+          'utf8',
+        ),
+      ).toContain('changed');
+    }
+  });
+
+  it('drops a failed old target from the lock on replace', async () => {
+    const home = makeTempHome();
+    const source = makeSkill(home);
+    await addSkill({
+      home,
+      sourcePath: source,
+      targetIds: ['claude', 'codex'],
+    });
+    rmSync(join(home, '.codex', 'skills'), { recursive: true, force: true });
+    writeFileSync(join(home, '.codex', 'skills'), 'not a directory');
+    writeFileSync(
+      join(source, 'SKILL.md'),
+      '---\nname: demo-skill\ndescription: changed\n---\n',
+    );
+    const results = await addSkill({
+      home,
+      sourcePath: source,
+      targetIds: ['claude'],
+      force: true,
+    });
+    expect(
+      results.some((result) => result.targetId === 'codex' && !result.ok),
+    ).toBe(true);
+    const lock = await readLock(home);
+    expect(lock.skills['demo-skill'].targets).toEqual(['claude']);
+  });
+
+  it('syncs all installed targets when the local source hash changed', async () => {
+    const home = makeTempHome();
+    const source = makeSkill(home);
+    await addSkill({
+      home,
+      sourcePath: source,
+      targetIds: ['claude', 'codex'],
+    });
+    writeFileSync(
+      join(source, 'SKILL.md'),
+      '---\nname: demo-skill\ndescription: synced\n---\n',
+    );
+    const results = await syncSkills({
+      home,
+      targetIds: ['claude'],
+      check: false,
+    });
+    expect(results.every((result) => result.ok)).toBe(true);
+    expect(results.map((result) => result.targetId).sort()).toEqual([
+      'claude',
+      'codex',
+    ]);
+    expect(results.every((result) => result.drift)).toBe(true);
   });
 });

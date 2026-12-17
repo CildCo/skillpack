@@ -2,7 +2,7 @@ import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadConfig } from './config.js';
 import { SkillpackError } from './errors.js';
-import { addSkill } from './install.js';
+import { addSkill, inspectSkill } from './install.js';
 import { readLock, writeLock } from './lockfile.js';
 import { hashSkillDir } from './manifest.js';
 import { withProcessLock } from './process-lock.js';
@@ -101,6 +101,7 @@ export interface SyncResult {
   targetId: string;
   ok: boolean;
   message: string;
+  drift: boolean;
 }
 
 export async function syncSkills(options: {
@@ -123,6 +124,46 @@ export async function syncSkills(options: {
     const requestedTargets = requested
       ? (requested.get(name) ?? [])
       : legacyTargets;
+    if (!options.check) {
+      let sourceChanged = false;
+      try {
+        const source = await inspectSkill(entry.sourcePath);
+        sourceChanged = source.hash !== entry.hash;
+      } catch {
+        sourceChanged = false;
+      }
+      if (sourceChanged) {
+        try {
+          const installResults = await addSkill({
+            home: options.home,
+            sourcePath: entry.sourcePath,
+            source: entry.source,
+            targetIds: entry.targets,
+            force: true,
+          });
+          for (const result of installResults) {
+            results.push({
+              name,
+              targetId: result.targetId,
+              ok: result.ok,
+              message: result.message,
+              drift: true,
+            });
+          }
+        } catch (error) {
+          for (const targetId of entry.targets) {
+            results.push({
+              name,
+              targetId,
+              ok: false,
+              message: (error as Error).message,
+              drift: true,
+            });
+          }
+        }
+        continue;
+      }
+    }
     for (const targetId of requestedTargets) {
       if (!entry.targets.includes(targetId)) continue;
       const target = targets.find((item) => item.id === targetId);
@@ -141,6 +182,7 @@ export async function syncSkills(options: {
           targetId,
           ok: upToDate,
           message: upToDate ? 'up to date' : 'needs sync',
+          drift: !upToDate,
         });
         continue;
       }
@@ -158,6 +200,7 @@ export async function syncSkills(options: {
             targetId: result.targetId,
             ok: result.ok,
             message: result.message,
+            drift: !upToDate,
           });
         }
       } catch (error) {
@@ -169,6 +212,7 @@ export async function syncSkills(options: {
           message: remote
             ? `source cache missing or unreadable; refresh the registry and retry (${(error as Error).message})`
             : (error as Error).message,
+          drift: !upToDate,
         });
       }
     }
@@ -183,6 +227,7 @@ export async function syncSkills(options: {
           targetId,
           ok: false,
           message: 'skill not installed',
+          drift: false,
         });
       }
     }

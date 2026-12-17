@@ -77,8 +77,12 @@ async function addSkillUnlocked(
   const successfulTargets: string[] = [];
   const installedAs: Record<string, string> = {};
   const targets = allTargets(config);
+  const replacing = existing !== undefined && existing.hash !== skill.hash;
+  const effectiveTargets = replacing
+    ? [...new Set([...(existing?.targets ?? []), ...options.targetIds])]
+    : options.targetIds;
 
-  for (const targetId of options.targetIds) {
+  for (const targetId of effectiveTargets) {
     const target = targets.find((item) => item.id === targetId);
     if (!target) {
       results.push({
@@ -181,14 +185,16 @@ async function addSkillUnlocked(
         path: options.sourcePath,
       },
       hash: skill.hash,
-      targets: [
-        ...new Set([...(existing?.targets ?? []), ...successfulTargets]),
-      ],
+      targets: replacing
+        ? successfulTargets
+        : [...new Set([...(existing?.targets ?? []), ...successfulTargets])],
       installedAt: new Date().toISOString(),
-      installedAs: {
-        ...(existing?.installedAs ?? {}),
-        ...installedAs,
-      },
+      installedAs: replacing
+        ? installedAs
+        : {
+            ...(existing?.installedAs ?? {}),
+            ...installedAs,
+          },
       content: options.content ?? existing?.content,
     };
     await writeLock(options.home, lock);
