@@ -62,6 +62,7 @@ skillpack turns that into one local desktop workflow:
 ### Built for daily use
 
 - **Favorites and notes** — Pin frequently used skills to a dedicated page with your own reminders.
+- **Readable diagnostics** — **Settings → Data → Recent activity** turns recent actions and errors into plain-language rows, with correlation IDs linking them to local logs.
 - **Clear Agent guidance** — After an install or update, a compact note explains that open sessions may need a new session or restart, with a Claude Code `/reload-skills` hint.
 - **Local-first by design** — Local management works offline, no telemetry is collected, and the app ships with an offline index.
 - **Lightweight index checks** — Metadata checks follow a daily, weekly, or disabled interval. Full index refreshes use ETags, hash validation, and automatic jsDelivr fallback.
@@ -172,7 +173,7 @@ No. A same-name skill from a different source is kept separate, and replacing a 
 It depends on the Agent and version. Start a new session first; if the skill still does not appear, restart the Agent client. Claude Code can try `/reload-skills` without restarting.
 
 **Where are configuration, installed state, and logs stored?**
-Under `~/.skillpack` in your user folder. **Settings → Data** shows the exact path, opens the folders, and provides consistency checks and cache cleanup. See [Troubleshooting](docs/troubleshooting.md).
+Under `~/.skillpack` in your user folder. **Settings → Data** shows the exact path, opens the folders, provides a plain-language **Recent activity** view, and runs consistency checks and cache cleanup. See [Troubleshooting](docs/troubleshooting.md).
 
 **How do I manage an Agent that is not in the built-in list?**
 Add its skills directory as a custom directory on the **Agents** page. Built-in targets are limited to Agents verified to read skills from the managed folders. See [Agent paths and surfaces](docs/agents.md).
