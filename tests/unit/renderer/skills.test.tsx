@@ -497,6 +497,36 @@ describe('Skills (installed packages)', () => {
     );
   });
 
+  it('asks before overwriting drift when syncing from package details', async () => {
+    const data = overview();
+    data.packages[0].skills[0].status = 'drift';
+    mockApi({ listPackages: vi.fn().mockResolvedValue(data) });
+    renderSkills();
+    await screen.findByText('ponytail');
+    fireEvent.click(screen.getByRole('button', { name: 'View ponytail details' }));
+    const detail = await screen.findByRole('dialog');
+    fireEvent.click(within(detail).getByRole('button', { name: 'Sync package' }));
+    expect(
+      await screen.findByText(/will be overwritten/),
+    ).toBeInTheDocument();
+    expect(window.skillpack.sync).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Sync' }));
+    await waitFor(() => expect(window.skillpack.sync).toHaveBeenCalled());
+  });
+
+  it('asks before overwriting drift when syncing from skill details', async () => {
+    mockApi();
+    renderSkills();
+    await screen.findByText('beta');
+    fireEvent.click(screen.getByRole('button', { name: 'View beta details' }));
+    const detail = await screen.findByRole('dialog');
+    fireEvent.click(within(detail).getByRole('button', { name: 'Sync' }));
+    expect(
+      await screen.findByText(/will be overwritten/),
+    ).toBeInTheDocument();
+    expect(window.skillpack.sync).not.toHaveBeenCalled();
+  });
+
   it('keeps a package selected when one of its skills fails to sync', async () => {
     mockApi({
       sync: vi.fn().mockResolvedValue([
@@ -561,9 +591,10 @@ describe('Skills (installed packages)', () => {
     fireEvent.click(screen.getByLabelText('Select alpha'));
     fireEvent.click(screen.getByRole('button', { name: 'Remove selected' }));
     const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Remove skill')).toBeInTheDocument();
     expect(
       within(dialog).getByText(
-        'Remove selected items: alpha Installed files will be deleted from Agent folders. Favorite notes are kept and marked as unavailable.',
+        'Remove alpha from Claude Code? Installed files will be deleted from Agent folders. Favorite notes are kept and marked as unavailable.',
       ),
     ).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));

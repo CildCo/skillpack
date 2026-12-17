@@ -685,15 +685,17 @@ export function Skills() {
     setPending(false);
   };
 
-  const requestSync = () => {
-    const skillsToSync = resolveSkills(selected);
+  const requestSyncForKeys = (keys: string[]) => {
+    const skillsToSync = resolveSkills(keys);
     if (skillsToSync.length === 0) return;
     if (skillsToSync.some((skill) => skill.status === 'drift')) {
-      setConfirm({ kind: 'sync', keys: selected });
+      setConfirm({ kind: 'sync', keys });
       return;
     }
-    void runSync(skillsToSync, selected);
+    void runSync(skillsToSync, keys);
   };
+
+  const requestSync = () => requestSyncForKeys(selected);
 
   const confirmDescription = () => {
     if (!confirm) return '';
@@ -727,6 +729,21 @@ export function Skills() {
             skills: pkg.skills.length,
           })
         : '';
+    } else if (confirm.keys.length === 1) {
+      const skill = resolveSkills(confirm.keys)[0];
+      const targetLabels = (skill?.targets ?? []).map(
+        (targetId) =>
+          targets.find((target) => target.id === targetId)?.name ?? targetId,
+      );
+      const name =
+        skill?.name ?? confirm.keys[0].slice(confirm.keys[0].indexOf(':') + 1);
+      base =
+        targetLabels.length > 0
+          ? t('skills.confirmRemove', {
+              name,
+              targets: targetLabels.join(', '),
+            })
+          : t('skills.removeTitle');
     } else {
       const names = confirm.keys.map((key) => {
         if (key.startsWith('pkg:')) {
@@ -750,9 +767,12 @@ export function Skills() {
         ? t('skills.updatePackage')
         : t('skills.updateManyTitle');
     }
-    return confirm.keys.length === 1 && confirm.keys[0].startsWith('pkg:')
-      ? t('skills.removePackageTitle')
-      : t('skills.removeManyTitle');
+    if (confirm.keys.length === 1) {
+      return confirm.keys[0].startsWith('pkg:')
+        ? t('skills.removePackageTitle')
+        : t('skills.removeTitle');
+    }
+    return t('skills.removeManyTitle');
   };
 
   if (error) {
@@ -1570,7 +1590,7 @@ export function Skills() {
                 variant="secondary"
                 busy={pending}
                 disabled={detailPackage.skills.length === 0}
-                onClick={() => void runSync(detailPackage.skills)}
+                onClick={() => requestSyncForKeys([packageKey(detailPackage.id)])}
               >
                 <RefreshCw size={16} aria-hidden="true" />
                 {t('skills.syncPackage')}
@@ -1739,7 +1759,7 @@ export function Skills() {
                   <AsyncButton
                     variant="secondary"
                     busy={pending}
-                    onClick={() => void runSync([detailSkill])}
+                    onClick={() => requestSyncForKeys([skillKey(detailSkill.name)])}
                   >
                     <RefreshCw size={16} aria-hidden="true" />
                     {t('skills.sync')}
