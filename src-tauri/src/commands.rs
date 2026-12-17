@@ -17,7 +17,7 @@ use crate::host_verify::verify_host_skill;
 use crate::install::{add_skill, inspect_skill, InstallOptions};
 use crate::installed::list_installed_packages;
 use crate::lockfile::{export_lock_path, read_lock, write_lock};
-use crate::logger::Logger;
+use crate::logger::{with_action_id, Logger};
 use crate::native::native_labels;
 use crate::operations::{
     list_installed, prune_unreferenced_source_cache, remove_skill, sync_skills, RemoveSkillOptions,
@@ -89,29 +89,87 @@ impl AppState {
     }
 }
 
-async fn logged<T, F>(state: &AppState, channel: &str, fut: F) -> AppResult<T>
+fn valid_action_id(raw: Option<String>) -> String {
+    if let Some(value) = raw {
+        let trimmed = value.trim();
+        if !trimmed.is_empty()
+            && trimmed.len() <= 40
+            && trimmed
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-'))
+        {
+            return trimmed.to_string();
+        }
+    }
+    format!("auto-{}", crate::util::random_suffix())
+}
+
+async fn logged<T, F>(
+    state: &AppState,
+    channel: &str,
+    action_id: Option<String>,
+    fut: F,
+) -> AppResult<T>
 where
     F: Future<Output = AppResult<T>>,
 {
-    let started = std::time::Instant::now();
-    let result = fut.await;
-    let elapsed_ms = started.elapsed().as_millis();
-    if let Err(error) = &result {
-        state.logger.log(
-            "error",
-            "ipc.error",
-            json!({ "channel": channel, "durationMs": elapsed_ms }),
-            Some(&error.message),
-        );
-    } else if elapsed_ms >= 200 {
-        state.logger.log(
-            "info",
-            "ipc.slow",
-            json!({ "channel": channel, "durationMs": elapsed_ms }),
-            None,
-        );
-    }
-    result
+    let action_id = valid_action_id(action_id);
+    with_action_id(action_id, async move {
+        let started = std::time::Instant::now();
+        let result = fut.await;
+        let elapsed_ms = started.elapsed().as_millis();
+        if let Err(error) = &result {
+            state.logger.log(
+                "error",
+                "ipc.error",
+                json!({
+                    "channel": channel,
+                    "durationMs": elapsed_ms,
+                    "code": error.code,
+                }),
+                Some(&error.message),
+            );
+        } else if elapsed_ms >= 200 {
+            state.logger.log(
+                "info",
+                "ipc.slow",
+                json!({ "channel": channel, "durationMs": elapsed_ms }),
+                None,
+            );
+        }
+        result
+    })
+    .await
+}
+
+async fn logged_interactive<T, F>(
+    state: &AppState,
+    channel: &str,
+    action_id: Option<String>,
+    fut: F,
+) -> AppResult<T>
+where
+    F: Future<Output = AppResult<T>>,
+{
+    let action_id = valid_action_id(action_id);
+    with_action_id(action_id, async move {
+        let started = std::time::Instant::now();
+        let result = fut.await;
+        if let Err(error) = &result {
+            state.logger.log(
+                "error",
+                "ipc.error",
+                json!({
+                    "channel": channel,
+                    "durationMs": started.elapsed().as_millis(),
+                    "code": error.code,
+                }),
+                Some(&error.message),
+            );
+        }
+        result
+    })
+    .await
 }
 
 fn payload_value(payload: &Value) -> &Value {
@@ -181,8 +239,8 @@ fn validate_skill_name(value: &str) -> AppResult<String> {
 }
 
 #[tauri::command]
-pub async fn targets_detect(state: State<'_, AppState>) -> AppResult<Vec<TargetStatus>> {
-    logged(&state, "targets:detect", async {
+pub async fn targets_detect(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<Vec<TargetStatus>> {
+    logged(&state, "targets:detect", action_id, async {
         detect_targets(&state.home, None).await
     })
     .await
@@ -192,8 +250,9 @@ pub async fn targets_detect(state: State<'_, AppState>) -> AppResult<Vec<TargetS
 pub async fn agents_probe(
     state: State<'_, AppState>,
     payload: Option<Value>,
+    action_id: Option<String>,
 ) -> AppResult<crate::agents::AgentProbeResult> {
-    logged(&state, "agents:probe", async {
+    logged(&state, "agents:probe", action_id, async {
         let force = payload
             .as_ref()
             .and_then(|value| payload_value(value).get("force"))
@@ -208,8 +267,9 @@ pub async fn agents_probe(
 pub async fn agents_latest_versions(
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<Vec<crate::agents::AgentLatestVersion>> {
-    logged(&state, "agents:latestVersions", async {
+    logged(&state, "agents:latestVersions", action_id, async {
         let body = payload_value(&payload);
         let force = optional_bool(body, "force").unwrap_or(false);
         let result = state.agent_probe.latest_versions(force).await;
@@ -236,8 +296,9 @@ pub async fn agents_latest_versions(
 pub async fn targets_discover(
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<crate::types::DiscoveryResult> {
-    logged(&state, "targets:discover", async {
+    logged(&state, "targets:discover", action_id, async {
         let body = payload_value(&payload);
         let include_home = optional_bool(body, "includeHome").unwrap_or(false);
         let folder = body
@@ -297,16 +358,16 @@ pub async fn targets_discover(
 }
 
 #[tauri::command]
-pub async fn skills_list(state: State<'_, AppState>) -> AppResult<Vec<InstalledSkill>> {
-    logged(&state, "skills:list", async {
+pub async fn skills_list(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<Vec<InstalledSkill>> {
+    logged(&state, "skills:list", action_id, async {
         list_installed(&state.home).await
     })
     .await
 }
 
 #[tauri::command]
-pub async fn skills_list_packages(state: State<'_, AppState>) -> AppResult<InstalledOverview> {
-    logged(&state, "skills:listPackages", async {
+pub async fn skills_list_packages(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<InstalledOverview> {
+    logged(&state, "skills:listPackages", action_id, async {
         let config = load_config(&state.home).await?;
         let cache = read_registry_cache_for(&state.home, &config).await?;
         match cache.index.as_deref() {
@@ -322,8 +383,9 @@ pub async fn skills_update(
     app: AppHandle,
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<crate::types::UpdatePackageResult> {
-    logged(&state, "skills:update", async {
+    logged(&state, "skills:update", action_id, async {
         let started = std::time::Instant::now();
         let body = payload_value(&payload);
         let package_id = require_str(body, "packageId")?;
@@ -390,8 +452,8 @@ pub async fn skills_update(
 }
 
 #[tauri::command]
-pub async fn skills_inspect(state: State<'_, AppState>, payload: Value) -> AppResult<Value> {
-    logged(&state, "skills:inspect", async {
+pub async fn skills_inspect(state: State<'_, AppState>, payload: Value, action_id: Option<String>) -> AppResult<Value> {
+    logged(&state, "skills:inspect", action_id, async {
         let body = payload_value(&payload);
         let source_path = match body {
             Value::String(path) => validate_path(path, "sourcePath")?,
@@ -410,8 +472,8 @@ pub async fn skills_inspect(state: State<'_, AppState>, payload: Value) -> AppRe
 }
 
 #[tauri::command]
-pub async fn skills_add(state: State<'_, AppState>, payload: Value) -> AppResult<Value> {
-    logged(&state, "skills:add", async {
+pub async fn skills_add(state: State<'_, AppState>, payload: Value, action_id: Option<String>) -> AppResult<Value> {
+    logged(&state, "skills:add", action_id, async {
         let body = payload_value(&payload);
         let source_path = validate_path(&require_str(body, "sourcePath")?, "sourcePath")?;
         let target_ids = parse_target_ids(body, "targetIds", true)?;
@@ -465,8 +527,9 @@ pub async fn skills_add(state: State<'_, AppState>, payload: Value) -> AppResult
 pub async fn skills_remove(
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<crate::types::RemoveSkillResult> {
-    logged(&state, "skills:remove", async {
+    logged(&state, "skills:remove", action_id, async {
         let body = payload_value(&payload);
         let name = validate_skill_name(&require_str(body, "name")?)?;
         let target_ids = parse_target_ids(body, "targetIds", true)?;
@@ -511,8 +574,8 @@ pub async fn skills_remove(
 }
 
 #[tauri::command]
-pub async fn skills_sync(state: State<'_, AppState>, payload: Value) -> AppResult<Value> {
-    logged(&state, "skills:sync", async {
+pub async fn skills_sync(state: State<'_, AppState>, payload: Value, action_id: Option<String>) -> AppResult<Value> {
+    logged(&state, "skills:sync", action_id, async {
         let body = payload_value(&payload);
         let target_ids = if body.get("targetIds").is_some() {
             Some(parse_target_ids(body, "targetIds", true)?)
@@ -583,8 +646,8 @@ pub async fn skills_sync(state: State<'_, AppState>, payload: Value) -> AppResul
 }
 
 #[tauri::command]
-pub async fn skills_audit(state: State<'_, AppState>, payload: Value) -> AppResult<Value> {
-    logged(&state, "skills:audit", async {
+pub async fn skills_audit(state: State<'_, AppState>, payload: Value, action_id: Option<String>) -> AppResult<Value> {
+    logged(&state, "skills:audit", action_id, async {
         let body = payload_value(&payload);
         let source_path = match body {
             Value::String(path) => validate_path(path, "sourcePath")?,
@@ -611,8 +674,9 @@ pub async fn skills_audit(state: State<'_, AppState>, payload: Value) -> AppResu
 pub async fn skills_audit_installed(
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<AuditInstalledResult> {
-    logged(&state, "skills:auditInstalled", async {
+    logged(&state, "skills:auditInstalled", action_id, async {
         let body = payload_value(&payload);
         let name = validate_skill_name(&require_str(body, "name")?)?;
         let Some((source_dir, kind)) = resolve_skill_source(&state.home, &name).await? else {
@@ -697,8 +761,8 @@ pub async fn skills_audit_installed(
 }
 
 #[tauri::command]
-pub async fn skills_open_source(state: State<'_, AppState>, payload: Value) -> AppResult<()> {
-    logged(&state, "skills:openSource", async {
+pub async fn skills_open_source(state: State<'_, AppState>, payload: Value, action_id: Option<String>) -> AppResult<()> {
+    logged(&state, "skills:openSource", action_id, async {
         let body = payload_value(&payload);
         let name = validate_skill_name(&require_str(body, "name")?)?;
         let dir = open_skill_source(&state.home, &name).await?;
@@ -712,8 +776,8 @@ pub async fn skills_open_source(state: State<'_, AppState>, payload: Value) -> A
 }
 
 #[tauri::command]
-pub async fn skills_reveal_file(state: State<'_, AppState>, payload: Value) -> AppResult<()> {
-    logged(&state, "skills:revealFile", async {
+pub async fn skills_reveal_file(state: State<'_, AppState>, payload: Value, action_id: Option<String>) -> AppResult<()> {
+    logged(&state, "skills:revealFile", action_id, async {
         let body = payload_value(&payload);
         let name = validate_skill_name(&require_str(body, "name")?)?;
         let file = require_str(body, "file")?;
@@ -737,8 +801,9 @@ pub async fn skills_reveal_file(state: State<'_, AppState>, payload: Value) -> A
 pub async fn skills_read_file(
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<SkillFilePreview> {
-    logged(&state, "skills:readFile", async {
+    logged(&state, "skills:readFile", action_id, async {
         let body = payload_value(&payload);
         let name = validate_skill_name(&require_str(body, "name")?)?;
         let file = require_str(body, "file")?;
@@ -786,8 +851,8 @@ pub async fn skills_read_file(
 }
 
 #[tauri::command]
-pub async fn skills_verify(state: State<'_, AppState>, payload: Value) -> AppResult<Value> {
-    logged(&state, "skills:verify", async {
+pub async fn skills_verify(state: State<'_, AppState>, payload: Value, action_id: Option<String>) -> AppResult<Value> {
+    logged(&state, "skills:verify", action_id, async {
         let body = payload_value(&payload);
         let target_id = require_str(body, "targetId")?;
         let skill_name = require_str(body, "skillName")?;
@@ -819,8 +884,9 @@ pub async fn system_copy_text(
     app: AppHandle,
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<()> {
-    logged(&state, "system:copyText", async {
+    logged(&state, "system:copyText", action_id, async {
         let body = payload_value(&payload);
         let text = require_str(body, "text")?;
         if text.len() > 1_048_576 {
@@ -846,8 +912,8 @@ pub async fn system_copy_text(
 }
 
 #[tauri::command]
-pub async fn system_app_info(state: State<'_, AppState>) -> AppResult<AppInfo> {
-    logged(&state, "system:appInfo", async {
+pub async fn system_app_info(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<AppInfo> {
+    logged(&state, "system:appInfo", action_id, async {
         Ok(AppInfo {
             version: state.version.clone(),
             runtime: "Tauri v2".to_string(),
@@ -870,8 +936,8 @@ pub async fn system_app_info(state: State<'_, AppState>) -> AppResult<AppInfo> {
 }
 
 #[tauri::command]
-pub async fn system_open_log_folder(state: State<'_, AppState>) -> AppResult<()> {
-    logged(&state, "system:openLogFolder", async {
+pub async fn system_open_log_folder(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<()> {
+    logged(&state, "system:openLogFolder", action_id, async {
         fs::create_dir_all(&state.logger.dir).await?;
         state
             .logger
@@ -882,8 +948,8 @@ pub async fn system_open_log_folder(state: State<'_, AppState>) -> AppResult<()>
 }
 
 #[tauri::command]
-pub async fn system_log_renderer(state: State<'_, AppState>, payload: Value) -> AppResult<()> {
-    logged(&state, "system:logRenderer", async {
+pub async fn system_log_renderer(state: State<'_, AppState>, payload: Value, action_id: Option<String>) -> AppResult<()> {
+    logged(&state, "system:logRenderer", action_id, async {
         let body = payload_value(&payload);
         let level = require_str(body, "level")?;
         if !["info", "warn", "error"].contains(&level.as_str()) {
@@ -903,8 +969,8 @@ pub async fn system_log_renderer(state: State<'_, AppState>, payload: Value) -> 
 }
 
 #[tauri::command]
-pub async fn system_open_data_folder(state: State<'_, AppState>) -> AppResult<()> {
-    logged(&state, "system:openDataFolder", async {
+pub async fn system_open_data_folder(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<()> {
+    logged(&state, "system:openDataFolder", action_id, async {
         let dir = Path::new(&state.home).join(".skillpack");
         fs::create_dir_all(&dir).await?;
         state
@@ -916,8 +982,8 @@ pub async fn system_open_data_folder(state: State<'_, AppState>) -> AppResult<()
 }
 
 #[tauri::command]
-pub async fn system_doctor(state: State<'_, AppState>) -> AppResult<Value> {
-    logged(&state, "system:doctor", async {
+pub async fn system_doctor(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<Value> {
+    logged(&state, "system:doctor", action_id, async {
         serde_json::to_value(run_doctor(&state.home).await).map_err(|error| error.into())
     })
     .await
@@ -940,8 +1006,8 @@ fn is_allowed_external_url(raw: &str) -> bool {
 }
 
 #[tauri::command]
-pub async fn system_open_external(state: State<'_, AppState>, payload: Value) -> AppResult<()> {
-    logged(&state, "system:openExternal", async {
+pub async fn system_open_external(state: State<'_, AppState>, payload: Value, action_id: Option<String>) -> AppResult<()> {
+    logged(&state, "system:openExternal", action_id, async {
         let body = payload_value(&payload);
         let url = body
             .as_str()
@@ -978,8 +1044,9 @@ fn file_path_value(path: tauri_plugin_dialog::FilePath) -> Option<String> {
 pub async fn dialog_pick_folder(
     app: AppHandle,
     state: State<'_, AppState>,
+    action_id: Option<String>,
 ) -> AppResult<Option<String>> {
-    logged(&state, "dialog:pickFolder", async {
+    logged_interactive(&state, "dialog:pickFolder", action_id, async {
         use tauri_plugin_dialog::DialogExt;
         let config = load_config(&state.home).await?;
         let labels = native_labels(&config.language);
@@ -1001,8 +1068,8 @@ pub async fn dialog_pick_folder(
 }
 
 #[tauri::command]
-pub async fn shell_open_path(state: State<'_, AppState>, payload: Value) -> AppResult<()> {
-    logged(&state, "shell:openPath", async {
+pub async fn shell_open_path(state: State<'_, AppState>, payload: Value, action_id: Option<String>) -> AppResult<()> {
+    logged(&state, "shell:openPath", action_id, async {
         let body = payload_value(&payload);
         let path = match body {
             Value::String(path) => path.clone(),
@@ -1020,8 +1087,8 @@ pub async fn shell_open_path(state: State<'_, AppState>, payload: Value) -> AppR
 }
 
 #[tauri::command]
-pub async fn favorites_get(state: State<'_, AppState>) -> AppResult<Vec<FavoriteSkill>> {
-    logged(&state, "favorites:get", async {
+pub async fn favorites_get(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<Vec<FavoriteSkill>> {
+    logged(&state, "favorites:get", action_id, async {
         load_favorites(&state.home).await
     })
     .await
@@ -1031,8 +1098,9 @@ pub async fn favorites_get(state: State<'_, AppState>) -> AppResult<Vec<Favorite
 pub async fn favorites_set(
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<Vec<FavoriteSkill>> {
-    logged(&state, "favorites:set", async {
+    logged(&state, "favorites:set", action_id, async {
         let body = payload_value(&payload);
         let raw = body
             .get("items")
@@ -1053,8 +1121,8 @@ pub async fn favorites_set(
 }
 
 #[tauri::command]
-pub async fn config_get(state: State<'_, AppState>) -> AppResult<SkillpackConfig> {
-    logged(&state, "config:get", async {
+pub async fn config_get(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<SkillpackConfig> {
+    logged(&state, "config:get", action_id, async {
         load_config(&state.home).await
     })
     .await
@@ -1065,8 +1133,9 @@ pub async fn config_set(
     app: AppHandle,
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<SkillpackConfig> {
-    logged(&state, "config:set", async {
+    logged(&state, "config:set", action_id, async {
         let body = payload_value(&payload);
         let config = save_config(&state.home, body.clone()).await?;
         let _ = crate::menu::install_menu(&app, &config.language);
@@ -1103,8 +1172,9 @@ pub async fn config_set(
 pub async fn config_reset(
     app: AppHandle,
     state: State<'_, AppState>,
+    action_id: Option<String>,
 ) -> AppResult<SkillpackConfig> {
-    logged(&state, "config:reset", async {
+    logged(&state, "config:reset", action_id, async {
         let config = reset_config(&state.home).await?;
         let _ = crate::menu::install_menu(&app, &config.language);
         let _ = crate::window_behavior::sync_tray(
@@ -1122,8 +1192,9 @@ pub async fn config_reset(
 pub async fn config_export(
     app: AppHandle,
     state: State<'_, AppState>,
+    action_id: Option<String>,
 ) -> AppResult<Option<String>> {
-    logged(&state, "config:export", async {
+    logged_interactive(&state, "config:export", action_id, async {
         use tauri_plugin_dialog::DialogExt;
         let config = load_config(&state.home).await?;
         let labels = native_labels(&config.language);
@@ -1160,8 +1231,9 @@ pub async fn config_export(
 pub async fn config_import(
     app: AppHandle,
     state: State<'_, AppState>,
+    action_id: Option<String>,
 ) -> AppResult<Option<SkillpackConfig>> {
-    logged(&state, "config:import", async {
+    logged_interactive(&state, "config:import", action_id, async {
         use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
         let current = load_config(&state.home)
             .await
@@ -1237,8 +1309,8 @@ pub async fn config_import(
 }
 
 #[tauri::command]
-pub async fn registry_status(state: State<'_, AppState>) -> AppResult<Value> {
-    logged(&state, "registry:status", async {
+pub async fn registry_status(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<Value> {
+    logged(&state, "registry:status", action_id, async {
         let config = load_config(&state.home).await?;
         serde_json::to_value(get_registry_status(&state.home, &config).await?)
             .map_err(|error| error.into())
@@ -1247,8 +1319,8 @@ pub async fn registry_status(state: State<'_, AppState>) -> AppResult<Value> {
 }
 
 #[tauri::command]
-pub async fn registry_index(state: State<'_, AppState>) -> AppResult<Option<RegistryIndex>> {
-    logged(&state, "registry:index", async {
+pub async fn registry_index(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<Option<RegistryIndex>> {
+    logged(&state, "registry:index", action_id, async {
         let config = load_config(&state.home).await?;
         let cache = read_registry_cache_for(&state.home, &config).await?;
         Ok(cache.index.as_deref().map(slim_registry_index))
@@ -1257,8 +1329,8 @@ pub async fn registry_index(state: State<'_, AppState>) -> AppResult<Option<Regi
 }
 
 #[tauri::command]
-pub async fn registry_translations(state: State<'_, AppState>) -> AppResult<RegistryTranslations> {
-    logged(&state, "registry:translations", async {
+pub async fn registry_translations(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<RegistryTranslations> {
+    logged(&state, "registry:translations", action_id, async {
         let config = load_config(&state.home).await?;
         Ok(load_registry_translations_for(&state.home, &config).await)
     })
@@ -1266,8 +1338,8 @@ pub async fn registry_translations(state: State<'_, AppState>) -> AppResult<Regi
 }
 
 #[tauri::command]
-pub async fn registry_refresh(state: State<'_, AppState>) -> AppResult<RegistryIndex> {
-    logged(&state, "registry:refresh", async {
+pub async fn registry_refresh(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<RegistryIndex> {
+    logged(&state, "registry:refresh", action_id, async {
         let config = load_config(&state.home).await?;
         let index = refresh_registry(&state.home, &config).await?;
         let canonical = crate::registry_cache::resolve_registry_url(&config);
@@ -1290,8 +1362,8 @@ pub async fn registry_refresh(state: State<'_, AppState>) -> AppResult<RegistryI
 }
 
 #[tauri::command]
-pub async fn registry_check_update(state: State<'_, AppState>) -> AppResult<Value> {
-    logged(&state, "registry:checkUpdate", async {
+pub async fn registry_check_update(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<Value> {
+    logged(&state, "registry:checkUpdate", action_id, async {
         let config = load_config(&state.home).await?;
         let result = check_index_update(&state.home, &config).await;
         state.logger.log(
@@ -1310,8 +1382,8 @@ pub async fn registry_check_update(state: State<'_, AppState>) -> AppResult<Valu
 }
 
 #[tauri::command]
-pub async fn registry_meta(state: State<'_, AppState>) -> AppResult<Option<Value>> {
-    logged(&state, "registry:meta", async {
+pub async fn registry_meta(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<Option<Value>> {
+    logged(&state, "registry:meta", action_id, async {
         let config = load_config(&state.home).await?;
         match read_index_meta_for(&state.home, &config).await {
             Some(meta) => serde_json::to_value(meta)
@@ -1347,8 +1419,9 @@ pub async fn registry_install(
     app: AppHandle,
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<Value> {
-    logged(&state, "registry:install", async {
+    logged(&state, "registry:install", action_id, async {
         let started = std::time::Instant::now();
         let body = payload_value(&payload);
         let id = require_str(body, "id")?;
@@ -1473,26 +1546,31 @@ pub async fn registry_install(
 }
 
 #[tauri::command]
-pub async fn registry_cancel_install(state: State<'_, AppState>, payload: Value) -> AppResult<()> {
-    let body = payload_value(&payload);
-    let job_id = require_str(body, "jobId")?;
-    if let Ok(cancels) = state.install_cancels.lock() {
-        if let Some(flag) = cancels.get(&job_id) {
-            flag.store(true, Ordering::SeqCst);
+pub async fn registry_cancel_install(state: State<'_, AppState>, payload: Value, action_id: Option<String>) -> AppResult<()> {
+    let action_id = valid_action_id(action_id);
+    with_action_id(action_id, async move {
+        let body = payload_value(&payload);
+        let job_id = require_str(body, "jobId")?;
+        if let Ok(cancels) = state.install_cancels.lock() {
+            if let Some(flag) = cancels.get(&job_id) {
+                flag.store(true, Ordering::SeqCst);
+            }
         }
-    }
-    state
-        .logger
-        .log("info", "install.cancel", json!({ "jobId": job_id }), None);
-    Ok(())
+        state
+            .logger
+            .log("info", "install.cancel", json!({ "jobId": job_id }), None);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn registry_skill_content(
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<Value> {
-    logged(&state, "registry:skillContent", async {
+    logged(&state, "registry:skillContent", action_id, async {
         let body = payload_value(&payload);
         let package_id = require_str(body, "packageId")?;
         let skill_id = require_str(body, "skillId")?;
@@ -1514,8 +1592,9 @@ pub async fn registry_skill_content(
 pub async fn registry_component_preview(
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<Value> {
-    logged(&state, "registry:componentPreview", async {
+    logged(&state, "registry:componentPreview", action_id, async {
         let body = payload_value(&payload);
         let package_id = require_str(body, "packageId")?;
         let entry = registry_entry_for(&state.home, &package_id).await?;
@@ -1528,8 +1607,9 @@ pub async fn registry_component_preview(
 pub async fn registry_component_status(
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<Value> {
-    logged(&state, "registry:componentStatus", async {
+    logged(&state, "registry:componentStatus", action_id, async {
         let body = payload_value(&payload);
         let package_id = require_str(body, "packageId")?;
         serde_json::to_value(component_status(&state.home, &package_id).await?)
@@ -1542,8 +1622,9 @@ pub async fn registry_component_status(
 pub async fn registry_install_components(
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<Value> {
-    logged(&state, "registry:installComponents", async {
+    logged(&state, "registry:installComponents", action_id, async {
         let body = payload_value(&payload);
         let package_id = require_str(body, "packageId")?;
         let target_ids = parse_target_ids(body, "targetIds", true)?;
@@ -1577,8 +1658,9 @@ pub async fn registry_install_components(
 pub async fn registry_remove_components(
     state: State<'_, AppState>,
     payload: Value,
+    action_id: Option<String>,
 ) -> AppResult<Value> {
-    logged(&state, "registry:removeComponents", async {
+    logged(&state, "registry:removeComponents", action_id, async {
         let body = payload_value(&payload);
         let package_id = require_str(body, "packageId")?;
         let result = remove_package_components(&state.home, &package_id).await?;
@@ -1600,8 +1682,8 @@ pub async fn registry_remove_components(
 }
 
 #[tauri::command]
-pub async fn registry_clear_cache(state: State<'_, AppState>) -> AppResult<()> {
-    logged(&state, "registry:clearCache", async {
+pub async fn registry_clear_cache(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<()> {
+    logged(&state, "registry:clearCache", action_id, async {
         let home = state.home.clone();
         let lock_home = home.clone();
         with_process_lock(&home, None, || async move {
@@ -1627,8 +1709,8 @@ pub async fn registry_clear_cache(state: State<'_, AppState>) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub async fn system_check_consistency(state: State<'_, AppState>) -> AppResult<ConsistencyReport> {
-    logged(&state, "system:checkConsistency", async {
+pub async fn system_check_consistency(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<ConsistencyReport> {
+    logged(&state, "system:checkConsistency", action_id, async {
         let report = check_consistency(&state.home).await?;
         state.logger.log(
             if report.ok { "info" } else { "warn" },
@@ -1642,8 +1724,8 @@ pub async fn system_check_consistency(state: State<'_, AppState>) -> AppResult<C
 }
 
 #[tauri::command]
-pub async fn system_cleanup_cache(state: State<'_, AppState>) -> AppResult<Value> {
-    logged(&state, "system:cleanupCache", async {
+pub async fn system_cleanup_cache(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<Value> {
+    logged(&state, "system:cleanupCache", action_id, async {
         let (removed, warnings) = prune_unreferenced_source_cache(&state.home).await?;
         state.logger.log(
             "info",
@@ -1657,8 +1739,8 @@ pub async fn system_cleanup_cache(state: State<'_, AppState>) -> AppResult<Value
 }
 
 #[tauri::command]
-pub async fn system_diagnostics(state: State<'_, AppState>) -> AppResult<String> {
-    logged(&state, "system:diagnostics", async {
+pub async fn system_diagnostics(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<String> {
+    logged(&state, "system:diagnostics", action_id, async {
         let raw = fs::read_to_string(&state.logger.file)
             .await
             .unwrap_or_default();
@@ -1825,8 +1907,7 @@ mod tests {
     use crate::logger::Logger;
     use std::time::Duration;
 
-    #[tokio::test]
-    async fn logged_records_slow_calls() {
+    fn test_state() -> (AppState, std::path::PathBuf) {
         let home = std::env::temp_dir().join(format!(
             "skillpack-commands-test-{}",
             crate::util::random_suffix()
@@ -1841,17 +1922,69 @@ mod tests {
             logger: logger.clone(),
             version: "test".to_string(),
             install_cancels: Mutex::new(HashMap::new()),
-            agent_probe: crate::agent_probe::AgentProbeService::new(&home_string, logger.clone()),
+            agent_probe: crate::agent_probe::AgentProbeService::new(&home_string, logger),
         };
-        let result = logged(&state, "test:slow", async {
+        (state, home)
+    }
+
+    #[tokio::test]
+    async fn logged_records_slow_calls() {
+        let (state, home) = test_state();
+        let result = logged(&state, "test:slow", Some("test-slow".to_string()), async {
             tokio::time::sleep(Duration::from_millis(250)).await;
             Ok::<(), AppError>(())
         })
         .await;
         assert!(result.is_ok());
-        let raw = std::fs::read_to_string(&logger.file).unwrap();
+        let raw = std::fs::read_to_string(&state.logger.file).unwrap();
         assert!(raw.contains("\"event\":\"ipc.slow\""));
         assert!(raw.contains("\"channel\":\"test:slow\""));
+        assert!(raw.contains("\"actionId\":\"test-slow\""));
+        let _ = std::fs::remove_dir_all(home);
+    }
+
+    #[tokio::test]
+    async fn logged_records_error_code_action_id_and_interactive_is_quiet() {
+        let (state, home) = test_state();
+        let failed = logged(&state, "test:fail", Some("act-err".to_string()), async {
+            Err::<(), AppError>(AppError::content_blocked("blocked"))
+        })
+        .await;
+        assert!(failed.is_err());
+        let _ = logged(&state, "test:slow", Some("act-slow".to_string()), async {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            Ok::<(), AppError>(())
+        })
+        .await;
+        let _ = logged_interactive(
+            &state,
+            "dialog:pick",
+            Some("act-dialog".to_string()),
+            async {
+                tokio::time::sleep(Duration::from_millis(250)).await;
+                Ok::<(), AppError>(())
+            },
+        )
+        .await;
+        let raw = std::fs::read_to_string(&state.logger.file).unwrap();
+        let lines: Vec<Value> = raw
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let error = lines
+            .iter()
+            .find(|line| line["event"] == "ipc.error")
+            .unwrap();
+        assert_eq!(error["actionId"], "act-err");
+        assert_eq!(error["code"], "CONTENT_BLOCKED");
+        let slow = lines
+            .iter()
+            .find(|line| line["event"] == "ipc.slow")
+            .unwrap();
+        assert_eq!(slow["actionId"], "act-slow");
+        assert!(!lines
+            .iter()
+            .any(|line| line["event"] == "ipc.slow" && line["actionId"] == "act-dialog"));
         let _ = std::fs::remove_dir_all(home);
     }
 }

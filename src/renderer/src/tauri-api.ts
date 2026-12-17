@@ -7,14 +7,16 @@ import type {
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
+import { makeActionId } from './action-id';
 import { normalizeError } from './ipc-error';
 
 async function call<T>(command: string, payload?: unknown): Promise<T> {
   try {
+    const actionId = makeActionId();
     if (payload === undefined) {
-      return await invoke<T>(command);
+      return await invoke<T>(command, { actionId });
     }
-    return await invoke<T>(command, { payload });
+    return await invoke<T>(command, { payload, actionId });
   } catch (error) {
     throw normalizeError(error);
   }
