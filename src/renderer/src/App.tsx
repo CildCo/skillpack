@@ -15,6 +15,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { Skeleton } from './components/Skeleton';
 import { useHotkeys } from './hooks/useHotkeys';
 import { useTheme } from './hooks/useTheme';
+import { onOpenSettingsRequest } from './settings-events';
 import { I18nProvider } from './i18n';
 import { AddSkill } from './pages/AddSkill';
 import { Agents } from './pages/Agents';
@@ -52,6 +53,8 @@ function AppRoutes() {
     if (typeof api.onOpenSettings !== 'function') return;
     return api.onOpenSettings(openSettings);
   }, [openSettings]);
+
+  useEffect(() => onOpenSettingsRequest(openSettings), [openSettings]);
 
   useEffect(() => {
     void api

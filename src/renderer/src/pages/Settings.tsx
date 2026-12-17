@@ -46,6 +46,7 @@ import { SettingsGroup, SettingsSection } from '../components/SettingsSection';
 import { countKey, formatDateTime, type MessageKey, useI18n } from '../i18n';
 import { invalidateInstalledData } from '../installed-store';
 import { applyTheme } from '../lib/theme';
+import { notifyConfigChanged } from '../settings-events';
 import {
   clearRegistryIndex,
   clearRegistryStatus,
@@ -159,6 +160,7 @@ export function SettingsPanel() {
       }
       applyTheme(next.theme);
       toast.success(t('settings.saved'));
+      notifyConfigChanged();
     } catch (error) {
       toast.error((error as Error).message);
     }
@@ -227,6 +229,7 @@ export function SettingsPanel() {
       applyImported(next);
       await load();
       toast.success(t('settings.resetDone'));
+      notifyConfigChanged();
     } catch (error) {
       toast.error((error as Error).message);
     } finally {
@@ -310,6 +313,7 @@ export function SettingsPanel() {
         applyImported(next);
         await load();
         toast.success(t('settings.importDone'));
+        notifyConfigChanged();
       }
     } catch (error) {
       toast.error((error as Error).message);

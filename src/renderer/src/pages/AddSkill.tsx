@@ -23,6 +23,7 @@ import { PageHeader } from '../components/PageHeader';
 import { ReloadReminder } from '../components/ReloadReminder';
 import { countKey, type MessageKey, useI18n } from '../i18n';
 import { invalidateInstalledData } from '../installed-store';
+import { onConfigChanged, requestOpenSettings } from '../settings-events';
 
 const RECENT_KEY = 'skillpack.recentSkillFolders';
 
@@ -68,14 +69,24 @@ export function AddSkill() {
   const [showAllFindings, setShowAllFindings] = useState(false);
 
   useEffect(() => {
-    api
-      .getConfig()
-      .then((config) => {
-        const value = (config as { content?: { failOn?: ContentFailOn } })
-          .content?.failOn;
-        setFailOn(value ?? 'none');
-      })
-      .catch(() => undefined);
+    let cancelled = false;
+    const load = () => {
+      void api
+        .getConfig()
+        .then((config) => {
+          if (cancelled) return;
+          const value = (config as { content?: { failOn?: ContentFailOn } })
+            .content?.failOn;
+          setFailOn(value ?? 'none');
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const off = onConfigChanged(load);
+    return () => {
+      cancelled = true;
+      off();
+    };
   }, []);
 
   const remember = (path: string) => {
@@ -407,12 +418,13 @@ export function AddSkill() {
               {blocked && (
                 <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[var(--color-warning)]">
                   {t('add.auditBlocked')}
-                  <Link
-                    to="/settings"
+                  <button
+                    type="button"
                     className="text-[var(--color-accent)] hover:underline"
+                    onClick={() => requestOpenSettings()}
                   >
                     {t('add.auditSettings')}
-                  </Link>
+                  </button>
                 </p>
               )}
               <p className="mt-2 text-xs text-[var(--color-muted)]">
