@@ -25,7 +25,7 @@ sources:
     repo: tradermonty/claude-trading-skills
     ref: main
     tier: community
-    include: ["skills/**", "plugins/**"]
+    include: ["skills/**", "plugins/**", "directory/overrides/**"]
     categories: [finance]
     compatibility: { claude: native, codex: unknown, continue: unknown }
   - id: alirezarezvani-claude-skills
@@ -222,15 +222,6 @@ sources:
     include: ["**/SKILL.md"]
     categories: [productivity]
     compatibility: { claude: native, codex: unknown, continue: unknown }
-  - id: blader-humanizer
-    type: github-repo
-    repo: blader/humanizer
-    ref: main
-    tier: community
-    minStars: 1000
-    include: ["skills/**"]
-    categories: [productivity]
-    compatibility: { claude: native, codex: unknown, continue: unknown }
   - id: ayghri-i-have-adhd
     type: github-repo
     repo: ayghri/i-have-adhd
@@ -239,4 +230,13 @@ sources:
     minStars: 1000
     include: ["skills/**"]
     categories: [productivity]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: wanshuiyin-research-skills
+    type: github-repo
+    repo: wanshuiyin/Auto-claude-code-research-in-sleep
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["skills/**"]
+    categories: [science]
     compatibility: { claude: native, codex: unknown, continue: unknown }
