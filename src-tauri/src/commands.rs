@@ -1794,6 +1794,24 @@ pub async fn registry_clear_cache(state: State<'_, AppState>, action_id: Option<
 }
 
 #[tauri::command]
+pub async fn system_recent_activity(
+    state: State<'_, AppState>,
+    payload: Option<Value>,
+    action_id: Option<String>,
+) -> AppResult<Vec<crate::activity::ActivityEntry>> {
+    logged(&state, "system:recentActivity", action_id, async {
+        let limit = payload
+            .as_ref()
+            .and_then(|value| payload_value(value).get("limit"))
+            .and_then(Value::as_u64)
+            .map(|value| value as usize)
+            .unwrap_or(50);
+        Ok(crate::activity::recent_activity(&state.home, limit).await)
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn system_check_consistency(state: State<'_, AppState>, action_id: Option<String>) -> AppResult<ConsistencyReport> {
     logged(&state, "system:checkConsistency", action_id, async {
         let report = check_consistency(&state.home).await?;

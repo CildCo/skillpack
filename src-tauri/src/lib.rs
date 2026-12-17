@@ -1,3 +1,4 @@
+pub mod activity;
 pub mod agent_probe;
 pub mod agents;
 pub mod archive;
@@ -87,6 +88,7 @@ pub fn run() {
             commands::system_open_data_folder,
             commands::system_doctor,
             commands::system_diagnostics,
+            commands::system_recent_activity,
             commands::system_check_consistency,
             commands::system_cleanup_cache,
             commands::system_open_external,
