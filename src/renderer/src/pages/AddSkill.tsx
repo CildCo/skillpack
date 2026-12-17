@@ -117,6 +117,9 @@ export function AddSkill() {
           localPathKey(existing.sourcePath) === localPathKey(inspected.path),
       );
       const alreadyThere = new Set(sameSource ? existing?.targets : []);
+      const differentVersion = Boolean(
+        sameSource && existing && existing.hash !== inspected.hash,
+      );
       setSource(inspected);
       setContent(nextContent as ContentProfile);
       setContentAcknowledged(false);
@@ -125,9 +128,13 @@ export function AddSkill() {
       setReplaceConfirmed(false);
       setShowAllFindings(false);
       setSelected(
-        detected
-          .filter((target) => !alreadyThere.has(target.id))
-          .map((target) => target.id),
+        differentVersion && existing
+          ? detected
+              .filter((target) => existing.targets.includes(target.id))
+              .map((target) => target.id)
+          : detected
+              .filter((target) => !alreadyThere.has(target.id))
+              .map((target) => target.id),
       );
       remember(path);
       setStep('review');
@@ -450,14 +457,7 @@ export function AddSkill() {
               <input
                 type="checkbox"
                 checked={replaceConfirmed}
-                onChange={(event) => {
-                  setReplaceConfirmed(event.target.checked);
-                  if (!event.target.checked) {
-                    setSelected((current) =>
-                      current.filter((id) => !same?.targets.includes(id)),
-                    );
-                  }
-                }}
+                onChange={(event) => setReplaceConfirmed(event.target.checked)}
               />
               {t('add.replaceCheckbox')}
             </label>
@@ -482,9 +482,7 @@ export function AddSkill() {
                     sameHash && same?.targets.includes(target.id);
                   const holdsOther =
                     different && same?.targets.includes(target.id);
-                  const disabled = Boolean(
-                    holdsSame || (holdsOther && !replaceConfirmed),
-                  );
+                  const disabled = Boolean(holdsSame || holdsOther);
                   return (
                     <label
                       key={target.id}

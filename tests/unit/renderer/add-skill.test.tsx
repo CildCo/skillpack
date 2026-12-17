@@ -163,10 +163,15 @@ describe('AddSkill', () => {
     expect(
       screen.getByText('A different version is installed'),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText('Claude Code')).toBeDisabled();
+    const claude = screen.getByLabelText('Claude Code') as HTMLInputElement;
+    expect(claude).toBeDisabled();
+    expect(claude.checked).toBe(true);
+    const codex = screen.getByLabelText('Codex') as HTMLInputElement;
+    expect(codex.checked).toBe(false);
+    expect(screen.getByRole('button', { name: 'Install' })).toBeDisabled();
     fireEvent.click(screen.getByLabelText('Replace existing version'));
-    expect(screen.getByLabelText('Claude Code')).toBeEnabled();
-    fireEvent.click(screen.getByLabelText('Claude Code'));
+    expect(claude).toBeDisabled();
+    expect(claude.checked).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Install' }));
 
     await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
@@ -176,6 +181,24 @@ describe('AddSkill', () => {
     };
     expect(payload.targetIds).toContain('claude');
     expect(payload.force).toBe(true);
+  });
+
+  it('allows adding a new target while replacing an installed version', async () => {
+    const add = vi.fn().mockResolvedValue([]);
+    mockApi({
+      list: vi.fn().mockResolvedValue([installed({ hash: 'old' })]),
+      add,
+    });
+    renderAddSkill();
+    await openReview();
+    fireEvent.click(screen.getByLabelText('Replace existing version'));
+    fireEvent.click(screen.getByLabelText('Codex'));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+    const payload = (add as ReturnType<typeof vi.fn>).mock.calls[0][0] as {
+      targetIds: string[];
+    };
+    expect(payload.targetIds.sort()).toEqual(['claude', 'codex']);
   });
 
   it('keeps a same-name skill from another folder separate instead of replacing', async () => {
