@@ -376,6 +376,7 @@ async fn install_remove_sync_and_drift() {
     .unwrap();
     assert!(!check[0].ok);
     assert_eq!(check[0].message, "needs sync");
+    assert!(check[0].drift);
 
     let synced = sync_skills(SyncOptions {
         home: home.str(),
@@ -386,6 +387,7 @@ async fn install_remove_sync_and_drift() {
     .await
     .unwrap();
     assert!(synced[0].ok);
+    assert!(synced[0].drift);
     let after = list_installed(&home.str()).await.unwrap();
     assert_eq!(after[0].status, "ok");
 

@@ -172,6 +172,21 @@ where
     .await
 }
 
+fn sanitize_registry_url(url: &Option<String>) -> Option<String> {
+    let value = url.as_deref()?.trim();
+    if value.is_empty() {
+        return None;
+    }
+    match url::Url::parse(value) {
+        Ok(mut parsed) => {
+            let _ = parsed.set_username("");
+            let _ = parsed.set_password(None);
+            Some(parsed.to_string())
+        }
+        Err(_) => Some(value.to_string()),
+    }
+}
+
 fn payload_value(payload: &Value) -> &Value {
     payload.get("payload").unwrap_or(payload)
 }
@@ -490,6 +505,16 @@ pub async fn skills_add(state: State<'_, AppState>, payload: Value, action_id: O
         if requires_content_confirmation(Some(&content)) && confirm_content != Some(true) {
             return Err(AppError::conflict("content confirmation required"));
         }
+        let inspected = inspect_skill(&source_path).await?;
+        let previous = read_lock(&state.home).await.ok();
+        let previous_entry = previous
+            .as_ref()
+            .and_then(|lock| lock.skills.get(&inspected.name))
+            .cloned();
+        let replaced = previous_entry
+            .as_ref()
+            .map(|entry| entry.hash != inspected.hash)
+            .unwrap_or(false);
         let results = add_skill(InstallOptions {
             home: state.home.clone(),
             source_path: source_path.clone(),
@@ -507,12 +532,38 @@ pub async fn skills_add(state: State<'_, AppState>, payload: Value, action_id: O
             .filter(|item| !item.ok)
             .map(|item| json!({ "targetId": item.target_id, "message": item.message }))
             .collect();
+        let effective_targets: Vec<String> = results
+            .iter()
+            .map(|item| item.target_id.clone())
+            .collect();
+        let dropped_targets: Vec<String> = if replaced {
+            previous_entry
+                .as_ref()
+                .map(|entry| {
+                    entry
+                        .targets
+                        .iter()
+                        .filter(|target_id| {
+                            !results
+                                .iter()
+                                .any(|result| result.target_id == **target_id && result.ok)
+                        })
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         state.logger.log(
             "info",
             "skills.add",
             json!({
                 "source": source_path,
                 "targets": target_ids,
+                "mode": if replaced { "replace" } else { "install" },
+                "effectiveTargets": effective_targets,
+                "droppedTargets": dropped_targets,
                 "ok": ok_count,
                 "failed": failed,
             }),
@@ -609,6 +660,7 @@ pub async fn skills_sync(state: State<'_, AppState>, payload: Value, action_id: 
             return Err(AppError::config("targetIds or skills is required"));
         }
         let check = optional_bool(body, "check").unwrap_or(false);
+        let started = std::time::Instant::now();
         let results = sync_skills(SyncOptions {
             home: state.home.clone(),
             target_ids: target_ids.clone(),
@@ -628,15 +680,35 @@ pub async fn skills_sync(state: State<'_, AppState>, payload: Value, action_id: 
                 })
             })
             .collect();
+        let mut skill_names: Vec<String> = results.iter().map(|item| item.name.clone()).collect();
+        skill_names.sort();
+        skill_names.dedup();
+        let mut result_targets: Vec<String> = results
+            .iter()
+            .map(|item| item.target_id.clone())
+            .collect();
+        result_targets.sort();
+        result_targets.dedup();
+        let drift_overwritten = results
+            .iter()
+            .filter(|item| item.ok && item.drift && !check)
+            .count();
         state.logger.log(
             "info",
             "skills.sync",
             json!({
-                "skills": skills.as_ref().map(|items| items.len()).unwrap_or(0),
-                "targets": target_ids.as_ref().map(|items| items.len()).unwrap_or(0),
+                "skills": skills
+                    .as_ref()
+                    .map(|items| items.len())
+                    .unwrap_or_else(|| skill_names.len()),
+                "skillNames": skill_names,
+                "targets": result_targets.len(),
+                "targetIds": result_targets,
                 "check": check,
                 "ok": ok_count,
+                "driftOverwritten": drift_overwritten,
                 "failed": failed,
+                "durationMs": started.elapsed().as_millis(),
             }),
             None,
         );
@@ -682,7 +754,7 @@ pub async fn skills_audit_installed(
         let Some((source_dir, kind)) = resolve_skill_source(&state.home, &name).await? else {
             state.logger.log(
                 "warn",
-                "content.installed",
+                "content.checked",
                 json!({ "name": name, "error": "source unavailable" }),
                 None,
             );
@@ -721,7 +793,7 @@ pub async fn skills_audit_installed(
                 }
                 state.logger.log(
                     "info",
-                    "content.installed",
+                    "content.checked",
                     json!({
                         "name": name,
                         "kind": kind,
@@ -743,7 +815,7 @@ pub async fn skills_audit_installed(
             Err(error) => {
                 state.logger.log(
                     "warn",
-                    "content.installed",
+                    "content.checked",
                     json!({ "name": name, "kind": kind }),
                     Some(&error.message),
                 );
@@ -1159,7 +1231,20 @@ pub async fn config_set(
                 "updateCheck": config.registry.update_check,
                 "failOn": config.content.fail_on,
                 "targets": config.targets.keys().cloned().collect::<Vec<_>>(),
+                "targetOverrides": config
+                    .targets
+                    .iter()
+                    .map(|(id, target)| {
+                        json!({
+                            "id": id,
+                            "name": target.name,
+                            "skillsDir": target.skills_dir,
+                            "enabled": target.enabled,
+                        })
+                    })
+                    .collect::<Vec<_>>(),
                 "registryConfigured": config.registry.url.is_some(),
+                "registryUrl": sanitize_registry_url(&config.registry.url),
             }),
             None,
         );
@@ -1925,6 +2010,15 @@ mod tests {
             agent_probe: crate::agent_probe::AgentProbeService::new(&home_string, logger),
         };
         (state, home)
+    }
+
+    #[test]
+    fn sanitizes_registry_url_credentials() {
+        assert_eq!(
+            sanitize_registry_url(&Some("https://user:pass@example.test/index.json?x=1".to_string())),
+            Some("https://example.test/index.json?x=1".to_string())
+        );
+        assert_eq!(sanitize_registry_url(&None), None);
     }
 
     #[tokio::test]
