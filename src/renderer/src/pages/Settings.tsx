@@ -38,6 +38,7 @@ import { AsyncButton } from '../components/AsyncButton';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { RecentActivity } from '../components/RecentActivity';
 import { EmptyState } from '../components/EmptyState';
 import { RegistrySources } from '../components/RegistrySources';
 import { SearchField } from '../components/SearchField';
@@ -948,6 +949,10 @@ export function SettingsPanel() {
                       {t('settings.openLogFolder')}
                     </Button>
                   </SettingsRow>
+                </SettingsGroup>
+
+                <SettingsGroup title={t('settings.group.activity')}>
+                  <RecentActivity />
                 </SettingsGroup>
 
                 <SettingsGroup title={t('settings.group.consistency')}>

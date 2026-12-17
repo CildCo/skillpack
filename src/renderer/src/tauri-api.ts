@@ -53,6 +53,8 @@ export function createTauriApi(): SkillpackApi {
     openDataFolder: () => call('system_open_data_folder'),
     openLogFolder: () => call('system_open_log_folder'),
     logRenderer: (payload) => call('system_log_renderer', payload),
+    recentActivity: (payload) =>
+      call('system_recent_activity', payload ?? { limit: 50 }),
     onOpenSettings: (callback: () => void) => {
       let unlisten: (() => void) | null = null;
       let cancelled = false;

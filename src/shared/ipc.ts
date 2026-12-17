@@ -262,6 +262,14 @@ export interface AppInfo {
   homeOverride: boolean;
 }
 
+export interface ActivityEntry {
+  time: string;
+  level: 'info' | 'warn' | 'error' | string;
+  event: string;
+  actionId?: string;
+  data: Record<string, unknown>;
+}
+
 export interface SkillpackApi {
   detect(): Promise<unknown>;
   agentsProbe?(payload?: { force?: boolean }): Promise<AgentProbeResult>;
@@ -304,6 +312,7 @@ export interface SkillpackApi {
     event: string;
     data?: Record<string, string | number | boolean | null>;
   }): Promise<void>;
+  recentActivity?(payload?: { limit?: number }): Promise<ActivityEntry[]>;
   onOpenSettings(callback: () => void): () => void;
   registryStatus(): Promise<unknown>;
   registryIndex(): Promise<unknown>;
