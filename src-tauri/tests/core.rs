@@ -36,7 +36,9 @@ use skillpack_lib::registry_install::{install_from_registry, RegistryInstallOpti
 use skillpack_lib::registry_manifest::build_file_manifest;
 use skillpack_lib::skill_source::{resolve_reveal_target, resolve_skill_source};
 use skillpack_lib::targets::detect_targets;
-use skillpack_lib::types::{ContentProfile, LockEntry, LockSource, RegistryEntry};
+use skillpack_lib::types::{
+    ContentProfile, LockEntry, LockSource, LockedHooks, LockedPackage, RegistryEntry,
+};
 use skillpack_lib::util::random_suffix;
 use skillpack_lib::window_behavior::{parse_close_action, CloseAction};
 use std::collections::BTreeMap;
@@ -811,6 +813,76 @@ async fn consistency_detects_skill_hash_mismatch() {
         .issues
         .iter()
         .any(|issue| issue.kind == "skill-hash-mismatch"));
+}
+
+#[tokio::test]
+async fn consistency_accepts_registered_hooks_and_flags_unregistered_ones() {
+    let home = TestHome::new();
+    let runtime = home.join(&[".skillpack", "packages", "qa-suite"]);
+    write_file(&format!("{runtime}/hooks/run.cmd"), "@echo off\r\necho qa\r\n");
+    let manifest = json!({
+        "hooks": {
+            "SessionStart": [{
+                "hooks": [{
+                    "type": "command",
+                    "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run.cmd\" start"
+                }]
+            }]
+        }
+    });
+    let installed = install_hooks(&home.str(), &runtime, &manifest).await.unwrap();
+    let mut lock = read_lock(&home.str()).await.unwrap();
+    lock.packages
+        .get_or_insert_with(BTreeMap::new)
+        .insert(
+            "qa-suite".into(),
+            LockedPackage {
+                id: "qa-suite".into(),
+                entry_id: "qa-suite".into(),
+                name: "QA Suite".into(),
+                runtime_path: runtime.clone(),
+                files: Vec::new(),
+                hooks: Some(LockedHooks {
+                    settings_path: installed.settings_path.clone(),
+                    backup_path: installed.backup_path.clone(),
+                    added: installed.added.clone(),
+                }),
+                installed_at: "2026-12-17T00:00:00Z".into(),
+                source_commit: None,
+                source_hash: None,
+            },
+        );
+    write_lock(&home.str(), &lock).await.unwrap();
+
+    let report = check_consistency(&home.str()).await.unwrap();
+    assert!(
+        report.ok,
+        "registered active hooks must be consistent: {:?}",
+        report.issues
+    );
+
+    let settings_path = home.join(&[".claude", "settings.json"]);
+    let mut settings: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&settings_path).unwrap()).unwrap();
+    settings["hooks"]["SessionStart"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "hooks": [{
+                "type": "command",
+                "command": format!("\"{}\" start", home.join(&[".skillpack", "packages", "ghost", "hooks", "run.cmd"]))
+            }]
+        }));
+    fs::write(&settings_path, serde_json::to_string_pretty(&settings).unwrap()).unwrap();
+    let leftover = check_consistency(&home.str()).await.unwrap();
+    assert!(
+        leftover
+            .issues
+            .iter()
+            .any(|issue| issue.kind == "leftover-hook"),
+        "unregistered hook must be flagged: {:?}",
+        leftover.issues
+    );
 }
 
 #[tokio::test]

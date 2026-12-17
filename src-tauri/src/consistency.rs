@@ -7,6 +7,7 @@ use crate::targets::all_targets;
 use crate::util::now_iso;
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::HashSet;
 use std::path::Path;
 use tokio::fs;
 
@@ -50,15 +51,44 @@ fn push_issue(
     });
 }
 
-fn value_contains_skillpack_hook(value: &Value, marker: &str) -> bool {
+fn collect_marker_strings(value: &Value, marker: &str, out: &mut HashSet<String>) {
     match value {
-        Value::String(text) => text.replace("\\", "/").to_lowercase().contains(marker),
+        Value::String(text) => {
+            let normalized = normalize_key(text);
+            if normalized.contains(marker) {
+                out.insert(normalized);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_marker_strings(item, marker, out);
+            }
+        }
+        Value::Object(map) => {
+            for item in map.values() {
+                collect_marker_strings(item, marker, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn has_unregistered_skillpack_hook(
+    value: &Value,
+    marker: &str,
+    registered: &HashSet<String>,
+) -> bool {
+    match value {
+        Value::String(text) => {
+            let normalized = normalize_key(text);
+            normalized.contains(marker) && !registered.contains(&normalized)
+        }
         Value::Array(items) => items
             .iter()
-            .any(|item| value_contains_skillpack_hook(item, marker)),
+            .any(|item| has_unregistered_skillpack_hook(item, marker, registered)),
         Value::Object(map) => map
             .values()
-            .any(|item| value_contains_skillpack_hook(item, marker)),
+            .any(|item| has_unregistered_skillpack_hook(item, marker, registered)),
         _ => false,
     }
 }
@@ -226,7 +256,27 @@ pub async fn check_consistency(home: &str) -> AppResult<ConsistencyReport> {
                             .join("packages")
                             .to_string_lossy(),
                     );
-                    if value_contains_skillpack_hook(&value, &marker) {
+                    let settings_key = normalize_key(&settings_path.to_string_lossy());
+                    let mut registered_hooks = HashSet::new();
+                    for record in lock
+                        .packages
+                        .as_ref()
+                        .into_iter()
+                        .flat_map(|packages| packages.values())
+                    {
+                        let Some(hooks) = &record.hooks else {
+                            continue;
+                        };
+                        if normalize_key(&hooks.settings_path) != settings_key {
+                            continue;
+                        }
+                        for items in hooks.added.values() {
+                            for item in items {
+                                collect_marker_strings(item, &marker, &mut registered_hooks);
+                            }
+                        }
+                    }
+                    if has_unregistered_skillpack_hook(&value, &marker, &registered_hooks) {
                         push_issue(
                             &mut issues,
                             "leftover-hook",
