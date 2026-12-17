@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ContentProfile } from '@shared/ipc';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n';
 import { Button } from './Button';
 import { ContentProfileView } from './ContentProfileView';
@@ -20,6 +20,10 @@ export function ContentConfirmDialog({
 }) {
   const { t } = useI18n();
   const [ack, setAck] = useState(false);
+
+  useEffect(() => {
+    if (open) setAck(false);
+  }, [open, content?.contentHash]);
 
   return (
     <Dialog.Root

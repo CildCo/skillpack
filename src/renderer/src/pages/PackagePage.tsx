@@ -400,6 +400,7 @@ export function PackagePage() {
       setActiveJobId(null);
       setProgress(null);
       setCancelling(false);
+      setContentAcknowledged(false);
       setBusy(false);
     }
   };
