@@ -50,6 +50,7 @@ use std::future::Future;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
+use std::time::Duration;
 use tauri::{AppHandle, State};
 use tauri_plugin_updater::UpdaterExt;
 use tokio::fs;
@@ -1024,6 +1025,9 @@ pub async fn system_app_info(state: State<'_, AppState>, action_id: Option<Strin
     .await
 }
 
+const UPDATE_CHECK_TIMEOUT: Duration = Duration::from_secs(15);
+const UPDATE_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
+
 #[tauri::command]
 pub async fn app_update_check(
     app: AppHandle,
@@ -1032,7 +1036,9 @@ pub async fn app_update_check(
 ) -> AppResult<Value> {
     logged(&state, "app:updateCheck", action_id, async {
         let updater = app
-            .updater()
+            .updater_builder()
+            .timeout(UPDATE_CHECK_TIMEOUT)
+            .build()
             .map_err(|error| AppError::environment(error.to_string()))?;
         let update = updater
             .check()
@@ -1085,13 +1091,16 @@ pub async fn app_update_install(
 ) -> AppResult<Value> {
     logged(&state, "app:updateInstall", action_id, async {
         let updater = app
-            .updater()
+            .updater_builder()
+            .timeout(UPDATE_CHECK_TIMEOUT)
+            .build()
             .map_err(|error| AppError::environment(error.to_string()))?;
-        let update = updater
+        let mut update = updater
             .check()
             .await
             .map_err(|error| AppError::environment(error.to_string()))?
             .ok_or_else(|| AppError::conflict("no update available"))?;
+        update.timeout = Some(UPDATE_DOWNLOAD_TIMEOUT);
         let version = update.version.clone();
         state.logger.log(
             "info",
