@@ -33,6 +33,10 @@ Package hooks are only installed for Claude Code and only when explicitly select
 
 Agent interpreter versions are cached per executable fingerprint (path, size, modification time) in `~/.skillpack/cache/agents-probe.json`. Opening the Agents page renders the cached snapshot immediately and checks changed or stale entries in the background; results arrive through an `agents-updated` event. A manual refresh recalculates agent folders and conflicts and reuses cached results for successful CLIs whose executable fingerprint is unchanged; missing, changed, failed, or timed-out entries are probed again. Failed version checks retry with backoff (30s, 1m, 5m, 30m) and each failed probe is also logged as `agents.probe.issue` with the error kind. The first probe runs up to four CLIs concurrently. Latest version lookups are cached for six hours in `~/.skillpack/cache/agents-latest.json`. Clearing the registry cache does not remove these files.
 
+## App updates
+
+App update checks read `https://github.com/CildCo/skillpack/releases/latest/download/latest.json` and download the installer from GitHub Releases, so the network must reach `github.com` and `release-assets.githubusercontent.com`. If GitHub is slow or blocked, turn on a proxy/VPN for the update check, or download the installer manually from GitHub Releases. Checks time out after 15 seconds; failures are logged as `ipc.error` with channel `app:updateCheck` and leave the current version unchanged.
+
 ## Blocked installs and host verification
 
 When the install check is set to Strict mode and a package has review items, installation is blocked and the dialog shows **Install blocked** with an **Open settings** button; the error log records code `CONTENT_BLOCKED`. Host visibility checks (codex, gemini, opencode) reuse a per-target result for 10 seconds and coalesce concurrent checks into one CLI call; failures are not cached, and `skills.verify` logs include `cached` and `durationMs`.

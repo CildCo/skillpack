@@ -33,6 +33,10 @@
 
 Agent 命令行版本按可执行文件指纹（路径、大小、修改时间）缓存在 `~/.skillpack/cache/agents-probe.json`。打开 Agents 页会立即显示缓存快照，并在后台检查有变化或过期的项，结果通过 `agents-updated` 事件更新界面。手动刷新会重新计算 Agent 目录与冲突；对指纹未变化且上次成功的 CLI 复用缓存，不重复启动，缺失、指纹变化、失败或超时的项会重新探测。首次探测最多并发四个 CLI；探测失败会按 30 秒、1 分钟、5 分钟、30 分钟退避重试，并逐条记录 `agents.probe.issue` 警告（含错误类型）。最新版本查询结果缓存在 `~/.skillpack/cache/agents-latest.json`，有效期六小时。清理注册表缓存不会删除这两个文件。
 
+## 应用更新
+
+应用更新会读取 `https://github.com/CildCo/skillpack/releases/latest/download/latest.json`，并从 GitHub Releases 下载安装包，因此网络需要能访问 `github.com` 和 `release-assets.githubusercontent.com`。如果 GitHub 较慢或无法访问，请为更新检查开启代理/VPN，或直接从 GitHub Releases 手动下载安装包。检查超过 15 秒会超时；失败会记为 `ipc.error`（channel 为 `app:updateCheck`），当前版本保持不变。
+
 ## 被阻止的安装与宿主验证
 
 安装检查设为严格模式且包内存在“需复查”项时，安装会被阻止，弹窗显示“安装已被阻止”并提供“打开设置”按钮；错误日志记录 `CONTENT_BLOCKED`。宿主可见性验证（codex、gemini、opencode）按目标复用 10 秒内的结果，并合并同一目标的并发检查，只启动一次 CLI；失败结果不缓存，`skills.verify` 日志包含 `cached` 与 `durationMs`。
