@@ -262,6 +262,14 @@ export interface AppInfo {
   homeOverride: boolean;
 }
 
+export interface AppUpdateStatus {
+  currentVersion: string;
+  available: boolean;
+  version?: string;
+  notes?: string;
+  date?: string;
+}
+
 export interface ActivityEntry {
   time: string;
   level: 'info' | 'warn' | 'error' | string;
@@ -305,6 +313,8 @@ export interface SkillpackApi {
   exportConfig(): Promise<string | null>;
   importConfig(): Promise<SkillpackConfig | null>;
   appInfo(): Promise<AppInfo>;
+  appUpdateCheck?(): Promise<AppUpdateStatus>;
+  appUpdateInstall?(): Promise<unknown>;
   openDataFolder(): Promise<void>;
   openLogFolder(): Promise<void>;
   logRenderer(payload: {

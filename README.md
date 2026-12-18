@@ -56,6 +56,7 @@ skillpack turns that into one local desktop workflow:
 
 - **Pinned and verified** — Remote skills download from pinned commits and are checked against stored hashes before writing to Agent folders.
 - **No silent upgrades** — Updates require confirmation, replace every installed target together, and keep the old version if a target fails.
+- **Signed app updates** — Check for a new skillpack version on startup or in **Settings → About**, confirm, and install after signature verification. See [Updates and registry](docs/updates.md#app-updates).
 - **Content confirmations** — Packages with hooks or flagged content ask before installation or update; strict mode can block review items.
 - **Skill code is never executed** — skillpack installs and inspects files only. Content checks are heuristic guidance, not a safety guarantee.
 

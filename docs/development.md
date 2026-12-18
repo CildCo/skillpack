@@ -26,6 +26,25 @@ npm run package:no-bundle
 
 `npm run package` builds the Rust backend and renderer and produces an NSIS installer under `src-tauri/target/release/bundle/nsis/`. `npm run package:no-bundle` builds only the executable.
 
+## Signed app releases
+
+Pushing a `v*` tag runs the `App release` workflow, which builds the signed NSIS installer on Windows, prepares assets with `scripts/update-release-assets.mjs`, and creates or updates the GitHub Release with the installer, its `.sha256`, its `.sig`, and `latest.json`.
+
+The repository needs two Actions secrets:
+
+- `TAURI_SIGNING_PRIVATE_KEY` — the Tauri updater private key content (keep the key file out of version control).
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` — the password for that key.
+
+The matching public key is stored in `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`. To sign a local build, set those environment variables before running `npm run package`. Keep a private backup of the key and password: losing them prevents existing installations from accepting future updates, and anyone with the key can publish a trusted update.
+
+Release checklist:
+
+1. Update `version` in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
+2. Run the tests and checks.
+3. Commit and push `main`.
+4. Create and push tag `v<version>` (or run the `App release` workflow on that tag).
+5. Verify the release contains the installer, `.sha256`, `.sig`, and `latest.json`, and that the checksum matches the downloaded installer.
+
 ## Official repository configuration
 
 At build time the backend detects the official repository from `SKILLPACK_OFFICIAL_REPO`, `GITHUB_REPOSITORY`, or the git `origin` remote. `SKILLPACK_OFFICIAL_BRANCH` overrides the branch used in the official raw index URL.

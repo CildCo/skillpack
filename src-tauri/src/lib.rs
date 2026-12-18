@@ -46,7 +46,8 @@ use tauri::Manager;
 pub fn run() {
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_clipboard_manager::init());
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
     if std::env::var("SKILLPACK_MULTI_INSTANCE").ok().as_deref() != Some("1") {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(state) = app.try_state::<AppState>() {
@@ -83,6 +84,8 @@ pub fn run() {
             commands::skills_verify,
             commands::system_copy_text,
             commands::system_app_info,
+            commands::app_update_check,
+            commands::app_update_install,
             commands::system_open_log_folder,
             commands::system_log_renderer,
             commands::system_open_data_folder,

@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useFavorites } from '../favorites-store';
 import { useI18n } from '../i18n';
+import { AppUpdateBanner } from './AppUpdateBanner';
 
 const COLLAPSE_KEY = 'skillpack.sidebarCollapsed';
 
@@ -124,6 +125,7 @@ export function AppShell({ onOpenSettings }: { onOpenSettings: () => void }) {
         ref={mainRef}
         className="h-full min-w-0 flex-1 overflow-y-auto p-6 [scrollbar-gutter:stable]"
       >
+        <AppUpdateBanner />
         <Outlet />
       </main>
     </div>

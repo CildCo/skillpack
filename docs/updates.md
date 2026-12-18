@@ -25,6 +25,14 @@ The app ships with a bundled index for offline use. When an official repository 
 - Installed skills are never upgraded silently, and an outdated index never falls back to the latest branch automatically.
 - Old unreferenced source cache folders are cleaned after updates and removals.
 
+## App updates
+
+- On startup (after a short delay) and from **Settings → About → Check for updates**, the app checks the latest GitHub release manifest (`latest.json`) for a newer skillpack version.
+- Updates are never installed silently. You see the version and confirm before the download starts.
+- The installer is downloaded from GitHub Releases and verified against the public key bundled in the app, including the signed version, before it runs. If checking, downloading, or verification fails, the current version stays in place.
+- On Windows the signed NSIS installer runs in passive mode and restarts the app when finished.
+- Versions before v0.5.0 do not include the updater and must be replaced once by installing v0.5.0 manually. From v0.5.0 onward, newer releases update from inside the app.
+
 ## Official index builds
 
 Build-time official repository detection uses `SKILLPACK_OFFICIAL_REPO`, then `GITHUB_REPOSITORY`, then the git `origin` remote. `SKILLPACK_OFFICIAL_BRANCH` overrides the detected branch.

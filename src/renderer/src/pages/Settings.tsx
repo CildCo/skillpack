@@ -34,6 +34,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { api } from '../api';
+import { AppUpdateSettings } from '../components/AppUpdateSettings';
 import { AsyncButton } from '../components/AsyncButton';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -383,6 +384,7 @@ export function SettingsPanel() {
         t('settings.webview'),
         t('settings.license'),
         t('settings.description'),
+        t('update.settingsTitle'),
       ],
     }),
     [t],
@@ -1087,6 +1089,7 @@ export function SettingsPanel() {
                   <SettingsRow title={t('settings.license')}>
                     <span className="text-sm">{appInfo?.license ?? '—'}</span>
                   </SettingsRow>
+                  <AppUpdateSettings />
                 </SettingsGroup>
               </SettingsSection>
             )}

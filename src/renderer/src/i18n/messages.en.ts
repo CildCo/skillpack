@@ -1210,6 +1210,24 @@ export const en = {
   'activity.event.windowClose': 'Window closed ({action})',
   'activity.event.ipcError': 'Action failed: {channel} {message} ({code})',
   'activity.event.ipcSlow': 'Slow operation: {channel} ({ms} ms)',
+  'update.banner.title': 'Update available: v{version}',
+  'update.banner.description':
+    'A new version of skillpack is ready to install.',
+  'update.banner.install': 'Install update',
+  'update.banner.later': 'Later',
+  'update.checking': 'Checking for updates…',
+  'update.checkNow': 'Check for updates',
+  'update.upToDate': 'You are using the latest version.',
+  'update.available': 'Version {version} is available.',
+  'update.checkFailed': 'Could not check for updates: {error}',
+  'update.installFailed': 'Update failed: {error}',
+  'update.installing': 'Downloading and installing…',
+  'update.confirmTitle': 'Install update?',
+  'update.confirmBody':
+    'skillpack will download and install v{version}, then restart. Your skills and settings are kept.',
+  'update.confirm': 'Install and restart',
+  'update.settingsTitle': 'App updates',
+  'update.settingsDescription': 'Check GitHub for a newer skillpack release.',
 } as const;
 
 export type MessageKey = keyof typeof en;

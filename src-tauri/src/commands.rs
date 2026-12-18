@@ -51,6 +51,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use tauri::{AppHandle, State};
+use tauri_plugin_updater::UpdaterExt;
 use tokio::fs;
 
 pub struct AppState {
@@ -1019,6 +1020,103 @@ pub async fn system_app_info(state: State<'_, AppState>, action_id: Option<Strin
             real_home: state.real_home.clone(),
             home_override: state.home_override,
         })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn app_update_check(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    action_id: Option<String>,
+) -> AppResult<Value> {
+    logged(&state, "app:updateCheck", action_id, async {
+        let updater = app
+            .updater()
+            .map_err(|error| AppError::environment(error.to_string()))?;
+        let update = updater
+            .check()
+            .await
+            .map_err(|error| AppError::environment(error.to_string()))?;
+        let current_version = state.version.clone();
+        let (available, version, notes, date) = match update {
+            Some(update) => {
+                let date = update
+                    .raw_json
+                    .get("pub_date")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .or_else(|| update.date.map(|value| value.to_string()));
+                (
+                    true,
+                    Some(update.version),
+                    update.body,
+                    date,
+                )
+            }
+            None => (false, None, None, None),
+        };
+        state.logger.log(
+            "info",
+            "app.update.check",
+            json!({
+                "available": available,
+                "version": version,
+                "currentVersion": current_version,
+            }),
+            None,
+        );
+        Ok(json!({
+            "currentVersion": current_version,
+            "available": available,
+            "version": version,
+            "notes": notes,
+            "date": date,
+        }))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn app_update_install(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    action_id: Option<String>,
+) -> AppResult<Value> {
+    logged(&state, "app:updateInstall", action_id, async {
+        let updater = app
+            .updater()
+            .map_err(|error| AppError::environment(error.to_string()))?;
+        let update = updater
+            .check()
+            .await
+            .map_err(|error| AppError::environment(error.to_string()))?
+            .ok_or_else(|| AppError::conflict("no update available"))?;
+        let version = update.version.clone();
+        state.logger.log(
+            "info",
+            "app.update.install",
+            json!({ "version": version, "currentVersion": update.current_version }),
+            None,
+        );
+        update
+            .download_and_install(|_chunk, _total| {}, || {})
+            .await
+            .map_err(|error| AppError::environment(error.to_string()))?;
+        state.logger.log(
+            "info",
+            "app.update.installed",
+            json!({ "version": version }),
+            None,
+        );
+        #[cfg(target_os = "windows")]
+        {
+            Ok(json!({ "installed": true, "version": version }))
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            app.restart();
+        }
     })
     .await
 }

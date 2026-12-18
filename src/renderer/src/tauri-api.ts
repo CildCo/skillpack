@@ -50,6 +50,8 @@ export function createTauriApi(): SkillpackApi {
     exportConfig: () => call('config_export'),
     importConfig: () => call('config_import'),
     appInfo: () => call('system_app_info'),
+    appUpdateCheck: () => call('app_update_check'),
+    appUpdateInstall: () => call('app_update_install'),
     openDataFolder: () => call('system_open_data_folder'),
     openLogFolder: () => call('system_open_log_folder'),
     logRenderer: (payload) => call('system_log_renderer', payload),
