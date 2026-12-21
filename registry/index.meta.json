@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T09:01:23.983Z",
-  "entryCount": 792,
+  "generatedAt": "2026-12-21T02:34:46.550Z",
+  "entryCount": 1126,
   "tierCounts": {
-    "official": 54,
+    "official": 300,
     "verified": 0,
-    "community": 738,
+    "community": 826,
     "blocked": 0
   },
   "sources": [
@@ -71,12 +71,27 @@
       "count": 1
     },
     {
+      "id": "gamedev-agent-skills",
+      "type": "repo",
+      "count": 82
+    },
+    {
+      "id": "google-skills",
+      "type": "repo",
+      "count": 246
+    },
+    {
       "id": "j-nowcow-awesome-korean-agent-skills-bear2u-my-skills",
       "type": "repo",
       "count": 31
     },
     {
       "id": "j-nowcow-awesome-korean-agent-skills-elementalsouls-claude-bughunter",
+      "type": "repo",
+      "count": 1
+    },
+    {
+      "id": "jakubkrehel-skills",
       "type": "repo",
       "count": 1
     },
@@ -145,7 +160,7 @@
     {
       "id": "tradermonty-claude-trading-skills",
       "type": "repo",
-      "count": 92
+      "count": 95
     },
     {
       "id": "wanshuiyin-research-skills",
@@ -155,7 +170,7 @@
     {
       "id": "wondelai-skills",
       "type": "repo",
-      "count": 142
+      "count": 144
     },
     {
       "id": "wshobson-agents",
@@ -163,6 +178,6 @@
       "count": 92
     }
   ],
-  "indexHash": "7861ab81f816dbb764fc6c04bf2c272cdc46d0905183a018f394c821af3d4b13",
+  "indexHash": "bd86b0e4a93ff5e606b3e8cd9632474122cdb825f6d92e3dfa7b8100353a5521",
   "indexUrl": "https://raw.githubusercontent.com/CildCo/skillpack/main/registry/index.json"
 }
