@@ -240,3 +240,30 @@ sources:
     include: ["skills/**"]
     categories: [science]
     compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: google-skills
+    type: github-repo
+    repo: google/skills
+    ref: main
+    tier: official
+    minStars: 1000
+    include: ["skills/**", "plugins/**"]
+    categories: [engineering, productivity]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: gamedev-agent-skills
+    type: github-repo
+    repo: gamedev-skills/awesome-gamedev-agent-skills
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["skills/**"]
+    categories: [engineering]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: jakubkrehel-skills
+    type: github-repo
+    repo: jakubkrehel/skills
+    ref: main
+    tier: community
+    minStars: 1000
+    include: ["skills/**"]
+    categories: [design]
+    compatibility: { claude: native, codex: unknown, continue: unknown }
