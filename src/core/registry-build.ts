@@ -78,16 +78,33 @@ function inferCategories(
   return categories;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function matchesPattern(path: string, pattern: string): boolean {
+  const normalized = path.replace(/\\/g, '/');
+  const normalizedPattern = pattern.replace(/\\/g, '/').replace(/^\.\//, '');
+  const source = normalizedPattern
+    .split(/(\*\*\/|\/\*\*|\*\*|\*)/)
+    .map((part) => {
+      if (part === '**/') return '(?:.*/)?';
+      if (part === '/**') return '(?:/.*)?';
+      if (part === '**') return '.*';
+      if (part === '*') return '[^/]*';
+      return escapeRegExp(part);
+    })
+    .join('');
+  return new RegExp(`^${source}$`).test(normalized);
+}
+
 function matchesInclude(path: string, include: string[]): boolean {
   if (include.length === 0) return true;
-  const normalized = path.replace(/\\/g, '/');
-  return include.some((pattern) => {
-    if (pattern === '**/SKILL.md') return normalized.endsWith('SKILL.md');
-    if (pattern.endsWith('/**')) {
-      return normalized.startsWith(pattern.slice(0, -3));
-    }
-    return normalized === pattern;
-  });
+  return include.some((pattern) => matchesPattern(path, pattern));
+}
+
+function matchesExclude(path: string, exclude: string[]): boolean {
+  return exclude.some((pattern) => matchesPattern(path, pattern));
 }
 
 function sourceTier(sourceTier: SourceConfig['tier']): RegistryTier {
@@ -186,8 +203,14 @@ export async function buildRegistry(options: {
           const skillDir = join(extractDir, manifestFile.relativePath, '..');
           const repoPath = relative(extractDir, skillDir).replace(/\\/g, '/');
           const skillPath = repoPath.split('/').slice(1).join('/');
-          if (!matchesInclude(`${skillPath}/SKILL.md`, source.include))
+          const manifestPath = `${skillPath}/SKILL.md`;
+          if (!matchesInclude(manifestPath, source.include)) continue;
+          if (
+            matchesExclude(skillPath, source.exclude) ||
+            matchesExclude(manifestPath, source.exclude)
+          ) {
             continue;
+          }
           let manifest: SkillManifest;
           try {
             manifest = await validateSkillDir(skillDir);

@@ -83,8 +83,20 @@ describe('registry cache', () => {
     await new Promise<void>((resolve) => failing.close(() => resolve()));
   });
 
+  it('accepts an index body larger than 16 MB', async () => {
+    const server = await startRegistryServer(
+      `${indexBody}${' '.repeat(17 * 1024 * 1024)}`,
+    );
+    const temp = home();
+    const index = await refreshRegistry(temp, {
+      registry: { url: server.url },
+    } as never);
+    expect(index.entries).toHaveLength(0);
+    await server.close();
+  });
+
   it('rejects an oversized index body', async () => {
-    const server = await startRegistryServer('x'.repeat(11 * 1024 * 1024));
+    const server = await startRegistryServer('x'.repeat(33 * 1024 * 1024));
     const temp = home();
     await expect(
       refreshRegistry(temp, { registry: { url: server.url } } as never),

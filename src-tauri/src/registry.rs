@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 const MAX_ENTRIES: usize = 2000;
-const MAX_PAYLOAD_BYTES: usize = 16 * 1024 * 1024;
+pub const MAX_REGISTRY_PAYLOAD_BYTES: usize = 32 * 1024 * 1024;
 
 static REPO_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$").unwrap()
@@ -140,7 +140,7 @@ fn validate_entry(entry: &RegistryEntry) -> AppResult<()> {
 }
 
 pub fn parse_registry_index(raw: &str, source_url: &str) -> AppResult<RegistryIndex> {
-    if raw.len() > MAX_PAYLOAD_BYTES {
+    if raw.len() > MAX_REGISTRY_PAYLOAD_BYTES {
         return Err(AppError::config("registry index is too large"));
     }
     let input: Value = serde_json::from_str(raw)
@@ -241,4 +241,28 @@ pub fn registry_source_cache_dir(home: &str, hash: &str) -> String {
         .join(hash)
         .to_string_lossy()
         .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_registry_index_accepts_payloads_above_old_limit() {
+        let mut raw = String::from(
+            r#"{"schemaVersion":4,"generatedAt":"2026-12-21T00:00:00Z","registryUrl":"https://example.test/index.json","entries":[],"padding":""#,
+        );
+        raw.push_str(&"x".repeat(17 * 1024 * 1024));
+        raw.push_str(r#""}"#);
+        let index = parse_registry_index(&raw, "https://example.test/index.json").unwrap();
+        assert!(index.entries.is_empty());
+        assert_eq!(index.schema_version, 4);
+    }
+
+    #[test]
+    fn parse_registry_index_rejects_payloads_over_limit() {
+        let raw = "x".repeat(33 * 1024 * 1024);
+        let error = parse_registry_index(&raw, "https://example.test/index.json").unwrap_err();
+        assert!(error.to_string().contains("too large"));
+    }
 }

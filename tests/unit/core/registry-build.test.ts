@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import * as tar from 'tar';
 import { describe, expect, it } from 'vitest';
 import { buildRegistry } from '../../../src/core/registry-build.js';
@@ -38,7 +38,62 @@ async function fixtureArchive(): Promise<string> {
   return archive;
 }
 
+async function archiveWithFiles(
+  files: Record<string, string>,
+): Promise<string> {
+  const source = tempDir('build-pattern-source-');
+  const root = join(source, 'repo-abc');
+  for (const [path, content] of Object.entries(files)) {
+    const full = join(root, path);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content);
+  }
+  const archive = join(source, 'repo.tar.gz');
+  await tar.c({ gzip: true, file: archive, cwd: source }, ['repo-abc']);
+  return archive;
+}
+
 describe('buildRegistry', () => {
+  it('applies exclude patterns and keeps include patterns on path boundaries', async () => {
+    const registryDir = tempDir('registry-');
+    writeFileSync(
+      join(registryDir, 'sources.yaml'),
+      [
+        'sources:',
+        '  - id: patterns',
+        '    type: github-repo',
+        '    repo: example/patterns',
+        '    ref: main',
+        '    include: ["skills/**", "tests/**", "examples/**"]',
+        '    exclude: ["tests/**", "examples/**", "**/fixtures/**", "skills/beta"]',
+      ].join('\n'),
+    );
+    writeFileSync(join(registryDir, 'blocked.yaml'), 'blocked: []\n');
+    writeFileSync(join(registryDir, 'verified.yaml'), 'verified: []\n');
+    const manifest = (name: string) =>
+      `---\nname: ${name}\ndescription: ${name} skill\n---\n`;
+    const archive = await archiveWithFiles({
+      'skills/alpha/SKILL.md': manifest('alpha'),
+      'skills/beta/SKILL.md': manifest('beta'),
+      'skills/alpha/fixtures/demo/SKILL.md': manifest('demo'),
+      'skills-extra/extra/SKILL.md': manifest('extra'),
+      'tests/sample/SKILL.md': manifest('sample'),
+      'examples/walkthrough/SKILL.md': manifest('walkthrough'),
+    });
+    const fetcher: RegistryFetcher = {
+      resolveCommit: async () => 'a'.repeat(40),
+      repoMeta: async () => ({ stars: 1000, license: 'MIT', pushedAt: 'x' }),
+      fetchArchive: async () => archive,
+    };
+    const { index, report } = await buildRegistry({
+      registryDir,
+      fetcher,
+      now: () => new Date('2026-12-21T00:00:00Z'),
+    });
+    expect(index.entries.map((entry) => entry.name).sort()).toEqual(['alpha']);
+    expect(report.failures).toEqual([]);
+  });
+
   it('builds entries, scans content, uses source tiers, and skips blocked ids', async () => {
     const registryDir = tempDir('registry-');
     writeFileSync(

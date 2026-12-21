@@ -1,6 +1,6 @@
 # Registry
 
-- `sources.yaml`: reviewed sources and tiers. A source is `github-repo`, `github-monorepo`, or `directory`.
+- `sources.yaml`: reviewed sources and tiers. A source is `github-repo`, `github-monorepo`, or `directory`. `include` and `exclude` are repository-relative glob patterns (for example `skills/**`, `**/SKILL.md`, `**/fixtures/**`); excluded paths are skipped even when included.
 - `directories/*.yaml`: curated link lists; the build expands them into real repository sources.
 - `marketplaces.yaml`: discovery-only marketplaces. They are listed and linked, never installed directly.
 - `submissions/`: community submissions (one YAML per skill).
@@ -36,7 +36,7 @@ rewrites `verified.yaml`.
 
 Client updates work in three layers:
 
-- **Catalog**: the client prefers the official index from the GitHub repository's `registry/index.json`, using the bundled index offline or as a fallback. It checks `index.meta.json` at most once per configured interval on Discover or Installed, and downloads the full index only on refresh. Cache entries are tied to their source URL and index hash.
+- **Catalog**: the client prefers the official index from the GitHub repository's `registry/index.json`, using the bundled index offline or as a fallback. It checks `index.meta.json` at most once per configured interval on Discover or Installed, and downloads the full index only on refresh. Cache entries are tied to their source URL and index hash. Index payloads are capped at 32 MB and 2,000 entries.
 - **Installed skills**: Installed compares locked commit/hash values with the current index and marks packages as “Update available”. Updating pins the new commit, verifies hashes, re-checks content, replaces all installed targets with rollback on failure, updates the lock file, and removes unreferenced source caches. Installed skills are not upgraded automatically.
 - **App**: installing a new skillpack release is separate from catalog and skill updates.
 

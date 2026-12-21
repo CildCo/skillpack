@@ -7,7 +7,7 @@ const SOURCE_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 const COMMIT_RE = /^[0-9a-f]{40}$/;
 const ID_RE = /^[a-z0-9-]+$/;
 const MAX_ENTRIES = 2000;
-const MAX_PAYLOAD_BYTES = 16 * 1024 * 1024;
+export const MAX_REGISTRY_PAYLOAD_BYTES = 32 * 1024 * 1024;
 
 const SourceSchema = z.object({
   repo: z.string().regex(SOURCE_RE),
@@ -178,16 +178,16 @@ export function parseRegistryIndex(
   raw: unknown,
   sourceUrl: string,
 ): RegistryIndex {
+  if (
+    typeof raw === 'string' &&
+    Buffer.byteLength(raw, 'utf8') > MAX_REGISTRY_PAYLOAD_BYTES
+  ) {
+    throw new SkillpackError('registry index is too large', 'CONFIG');
+  }
   const input =
     typeof raw === 'string'
       ? JSON.parse(raw)
       : (raw as Record<string, unknown>);
-  if (
-    typeof raw === 'string' &&
-    Buffer.byteLength(raw, 'utf8') > MAX_PAYLOAD_BYTES
-  ) {
-    throw new SkillpackError('registry index is too large', 'CONFIG');
-  }
   const inputEntries = (input as { entries?: unknown }).entries;
   if (Array.isArray(inputEntries) && inputEntries.length > MAX_ENTRIES) {
     throw new SkillpackError('registry index has too many entries', 'CONFIG');

@@ -138,6 +138,22 @@ describe('registry schema', () => {
       ),
     ).toThrow(/too many/i);
   });
+
+  it('accepts index payloads up to 32 MB and rejects larger ones', () => {
+    const url = 'https://example.test/index.json';
+    const base = JSON.stringify({
+      schemaVersion: 4,
+      generatedAt: '2026-12-21T00:00:00Z',
+      registryUrl: url,
+      entries: [],
+    });
+    expect(
+      parseRegistryIndex(`${base}${' '.repeat(17 * 1024 * 1024)}`, url).entries,
+    ).toEqual([]);
+    expect(() => parseRegistryIndex('x'.repeat(33 * 1024 * 1024), url)).toThrow(
+      /too large/i,
+    );
+  });
 });
 
 describe('registry cache paths', () => {

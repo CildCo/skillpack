@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { SkillpackError } from '../core/errors.js';
 import {
+  MAX_REGISTRY_PAYLOAD_BYTES,
   parseRegistryIndex,
   registryCachePath,
   registryMetaPath,
@@ -496,11 +497,11 @@ export async function refreshRegistry(
     );
   }
   const length = Number(response.headers.get('content-length') ?? '0');
-  if (length > 10 * 1024 * 1024) {
+  if (length > MAX_REGISTRY_PAYLOAD_BYTES) {
     throw new SkillpackError('registry index is too large', 'CONFIG');
   }
   const text = await response.text();
-  if (Buffer.byteLength(text, 'utf8') > 10 * 1024 * 1024) {
+  if (Buffer.byteLength(text, 'utf8') > MAX_REGISTRY_PAYLOAD_BYTES) {
     throw new SkillpackError('registry index is too large', 'CONFIG');
   }
   const index = parseRegistryIndex(text, url);

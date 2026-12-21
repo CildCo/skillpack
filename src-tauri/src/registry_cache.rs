@@ -1,5 +1,7 @@
 use crate::error::{AppError, AppResult};
-use crate::registry::{parse_registry_index, registry_cache_path, registry_meta_path};
+use crate::registry::{
+    parse_registry_index, registry_cache_path, registry_meta_path, MAX_REGISTRY_PAYLOAD_BYTES,
+};
 use crate::types::{
     IndexMeta, IndexMetaSource, RegistryIndex, RegistryStatus, RegistryTranslations,
     RegistryUpdateLocal, RegistryUpdateRemote, RegistryUpdateStatus, SkillpackConfig,
@@ -21,7 +23,7 @@ const BUNDLED_INDEX: &str = include_str!("../../registry/index.json");
 const BUNDLED_META: &str = include_str!("../../registry/index.meta.json");
 const BUNDLED_ZH: &str = include_str!("../../registry/i18n/zh.json");
 const ETAG_HEADER: &str = "etag";
-const MAX_INDEX_BYTES: usize = 16 * 1024 * 1024;
+const MAX_INDEX_BYTES: usize = MAX_REGISTRY_PAYLOAD_BYTES;
 const MAX_META_BYTES: usize = 64 * 1024;
 
 #[derive(Clone, Copy)]
