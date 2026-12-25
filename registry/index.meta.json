@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-21T02:34:46.550Z",
-  "entryCount": 1126,
+  "generatedAt": "2026-12-25T02:54:01.626Z",
+  "entryCount": 1123,
   "tierCounts": {
-    "official": 300,
+    "official": 301,
     "verified": 0,
-    "community": 826,
+    "community": 822,
     "blocked": 0
   },
   "sources": [
@@ -33,6 +33,11 @@
       "id": "ayghri-i-have-adhd",
       "type": "repo",
       "count": 1
+    },
+    {
+      "id": "backnotprop-pstack",
+      "type": "repo",
+      "count": 63
     },
     {
       "id": "ciembor-agent-rules-books",
@@ -78,7 +83,7 @@
     {
       "id": "google-skills",
       "type": "repo",
-      "count": 246
+      "count": 247
     },
     {
       "id": "j-nowcow-awesome-korean-agent-skills-bear2u-my-skills",
@@ -170,14 +175,14 @@
     {
       "id": "wondelai-skills",
       "type": "repo",
-      "count": 144
+      "count": 78
     },
     {
       "id": "wshobson-agents",
       "type": "repo",
-      "count": 92
+      "count": 91
     }
   ],
-  "indexHash": "bd86b0e4a93ff5e606b3e8cd9632474122cdb825f6d92e3dfa7b8100353a5521",
+  "indexHash": "ac280814881d325a7a784fd5a77a09407f116ccf8ef4c9a4a92b81673ef4f31f",
   "indexUrl": "https://raw.githubusercontent.com/CildCo/skillpack/main/registry/index.json"
 }
