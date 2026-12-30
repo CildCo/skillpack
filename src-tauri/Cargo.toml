@@ -1,6 +1,6 @@
 [package]
 name = "skillpack"
-version = "0.5.2"
+version = "0.5.3"
 description = "Local-first desktop manager for agent skills"
 authors = ["skillpack contributors"]
 license = "MIT"
