@@ -94,6 +94,52 @@ describe('buildRegistry', () => {
     expect(report.failures).toEqual([]);
   });
 
+  it('keeps package manifests complete for skills in non-standard folders', async () => {
+    const registryDir = tempDir('registry-');
+    writeFileSync(
+      join(registryDir, 'sources.yaml'),
+      [
+        'sources:',
+        '  - id: cursor',
+        '    type: github-repo',
+        '    repo: example/cursor',
+        '    ref: main',
+        '    include: ["pstack/**/SKILL.md"]',
+        '    exclude: []',
+      ].join('\n'),
+    );
+    writeFileSync(join(registryDir, 'blocked.yaml'), 'blocked: []\n');
+    writeFileSync(join(registryDir, 'verified.yaml'), 'verified: []\n');
+    const archive = await archiveWithFiles({
+      'pstack/.cursor-plugin/plugin.json': JSON.stringify({
+        name: 'pstack',
+        license: 'MIT',
+      }),
+      'pstack/automations/benny/skills/reproduce/SKILL.md':
+        '---\nname: reproduce\ndescription: reproduce issues\n---\n',
+      'pstack/automations/benny/skills/reproduce/scripts/run.sh': 'echo run',
+      'pstack/docs/guide.md': 'guide',
+    });
+    const fetcher: RegistryFetcher = {
+      resolveCommit: async () => 'a'.repeat(40),
+      repoMeta: async () => ({ stars: 1000, license: 'MIT', pushedAt: 'x' }),
+      fetchArchive: async () => archive,
+    };
+    const { index, report } = await buildRegistry({ registryDir, fetcher });
+    expect(report.failures).toEqual([]);
+    expect(index.entries).toHaveLength(1);
+    const pkg = index.entries[0];
+    expect(pkg.kind).toBe('package');
+    expect(pkg.files.map((file) => file.path)).toEqual(
+      expect.arrayContaining([
+        '.cursor-plugin/plugin.json',
+        'automations/benny/skills/reproduce/SKILL.md',
+        'automations/benny/skills/reproduce/scripts/run.sh',
+      ]),
+    );
+    expect(pkg.files.map((file) => file.path)).not.toContain('docs/guide.md');
+  });
+
   it('skips packages from excluded source paths', async () => {
     const registryDir = tempDir('registry-');
     writeFileSync(

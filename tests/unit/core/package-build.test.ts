@@ -5,6 +5,7 @@ import { emptyCapabilities } from '../../../src/core/content/scan.js';
 import { hashSkillDir } from '../../../src/core/fs-utils.js';
 import type { RepoSkillInput } from '../../../src/core/package-build.js';
 import { buildPackageEntries } from '../../../src/core/package-build.js';
+import { missingPackageSkillFiles } from '../../../src/core/packages.js';
 import { buildFileManifest } from '../../../src/core/registry-manifest.js';
 
 const content = {
@@ -150,6 +151,122 @@ describe('buildPackageEntries', () => {
       license: 'MIT',
     });
     expect(entries[0].skills?.map((item) => item.name)).toEqual(['one', 'two']);
+  });
+
+  it('includes files for skills in non-standard, hidden, and package-root locations', async () => {
+    const root = await mkdtemp(join(process.cwd(), 'tmp', 'pkg-layout-'));
+    await mkdir(join(root, 'plugins/pstack/.cursor-plugin'), {
+      recursive: true,
+    });
+    await writeFile(
+      join(root, 'plugins/pstack/.cursor-plugin/plugin.json'),
+      JSON.stringify({ name: 'pstack', license: 'MIT' }),
+    );
+    await writeFile(join(root, 'plugins/pstack/README.md'), 'readme');
+    await mkdir(join(root, 'plugins/pstack/docs'), { recursive: true });
+    await writeFile(join(root, 'plugins/pstack/docs/guide.md'), 'guide');
+
+    const automation = await skill(
+      root,
+      'plugins/pstack/automations/benny/skills/reproduce',
+      'reproduce',
+    );
+    await mkdir(
+      join(root, 'plugins/pstack/automations/benny/skills/reproduce/scripts'),
+      { recursive: true },
+    );
+    await writeFile(
+      join(
+        root,
+        'plugins/pstack/automations/benny/skills/reproduce/scripts/run.sh',
+      ),
+      'echo run',
+    );
+    const automationDir = join(
+      root,
+      'plugins/pstack/automations/benny/skills/reproduce',
+    );
+    const automationSkill: RepoSkillInput = {
+      ...automation,
+      hash: await hashSkillDir(automationDir),
+      files: await buildFileManifest(automationDir),
+    };
+    const hidden = await skill(
+      root,
+      'plugins/pstack/.claude/skills/hidden',
+      'hidden',
+    );
+
+    await mkdir(join(root, 'plugins/root-skill/.claude-plugin'), {
+      recursive: true,
+    });
+    await writeFile(
+      join(root, 'plugins/root-skill/.claude-plugin/plugin.json'),
+      JSON.stringify({ name: 'root-skill', license: 'MIT' }),
+    );
+    const rootSkill = await skill(root, 'plugins/root-skill', 'root-skill');
+    await mkdir(join(root, 'plugins/root-skill/references'), {
+      recursive: true,
+    });
+    await writeFile(
+      join(root, 'plugins/root-skill/references/guide.md'),
+      'guide',
+    );
+    const rootSkillDir = join(root, 'plugins/root-skill');
+    const rootSkillInput: RepoSkillInput = {
+      ...rootSkill,
+      hash: await hashSkillDir(rootSkillDir),
+      files: await buildFileManifest(rootSkillDir),
+    };
+
+    const entries = await buildPackageEntries({
+      root,
+      repo: 'cursor/plugins',
+      commit: 'a'.repeat(40),
+      ref: 'main',
+      files: [
+        'plugins/pstack/.cursor-plugin/plugin.json',
+        'plugins/pstack/README.md',
+        'plugins/pstack/docs/guide.md',
+        'plugins/pstack/automations/benny/skills/reproduce/SKILL.md',
+        'plugins/pstack/automations/benny/skills/reproduce/scripts/run.sh',
+        'plugins/pstack/.claude/skills/hidden/SKILL.md',
+        'plugins/root-skill/.claude-plugin/plugin.json',
+        'plugins/root-skill/SKILL.md',
+        'plugins/root-skill/references/guide.md',
+      ],
+      meta: {
+        stars: 5,
+        lastCommit: '2026-12-10T00:00:00Z',
+        license: 'unknown',
+        tier: 'official',
+        compatibility: {},
+      },
+      skills: [automationSkill, hidden, rootSkillInput],
+    });
+
+    const pstack = entries.find((entry) => entry.name === 'pstack');
+    if (!pstack) throw new Error('missing pstack package');
+    const pstackPaths = pstack.files.map((file) => file.path);
+    expect(pstackPaths).toEqual(
+      expect.arrayContaining([
+        '.cursor-plugin/plugin.json',
+        'README.md',
+        'automations/benny/skills/reproduce/SKILL.md',
+        'automations/benny/skills/reproduce/scripts/run.sh',
+        '.claude/skills/hidden/SKILL.md',
+      ]),
+    );
+    expect(pstackPaths).not.toContain('docs/guide.md');
+    expect(missingPackageSkillFiles(pstack)).toEqual([]);
+
+    const rootPackage = entries.find((entry) => entry.name === 'root-skill');
+    if (!rootPackage) throw new Error('missing root-skill package');
+    const rootPaths = rootPackage.files.map((file) => file.path);
+    expect(rootPaths).toEqual(
+      expect.arrayContaining(['SKILL.md', 'references/guide.md']),
+    );
+    expect(missingPackageSkillFiles(rootPackage)).toEqual([]);
   });
 
   it('drops manifest packages that have nothing installable', async () => {

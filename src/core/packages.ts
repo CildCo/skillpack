@@ -1,4 +1,4 @@
-import type { RegistryComponentCount } from './types.js';
+import type { RegistryComponentCount, RegistryEntry } from './types.js';
 
 const MANIFEST_RE =
   /(^|\/)(\.claude-plugin|\.codex-plugin|\.cursor-plugin)\/plugin\.json$/;
@@ -64,16 +64,47 @@ export function packageFilePaths(
   packageDir: string,
   paths: string[],
   manifestDirs: string[],
+  skillDirs: string[] = [],
 ): string[] {
   const prefix = packageDir ? `${packageDir}/` : '';
+  const normalizedSkillDirs = skillDirs.map(normalizePath);
   return paths.map(normalizePath).filter((path) => {
     if (!path.startsWith(prefix)) return false;
     if (nearestPackageDir(path, manifestDirs) !== packageDir) return false;
     const relativePath = path.slice(prefix.length);
     if (MANIFEST_RE.test(relativePath)) return true;
     if (/^readme(\.md)?$/i.test(relativePath)) return true;
+    if (
+      normalizedSkillDirs.some(
+        (skillDir) =>
+          skillDir === packageDir ||
+          path === skillDir ||
+          path.startsWith(`${skillDir}/`),
+      )
+    ) {
+      return true;
+    }
     return COMPONENT_PREFIXES.some((part) => relativePath.startsWith(part));
   });
+}
+
+export function missingPackageSkillFiles(
+  entry: Pick<RegistryEntry, 'source' | 'files' | 'skills'>,
+): string[] {
+  const present = new Set(entry.files.map((file) => normalizePath(file.path)));
+  const missing = new Set<string>();
+  for (const skill of entry.skills ?? []) {
+    const relative = normalizePath(
+      relativeToPackage(skill.path, entry.source.path),
+    );
+    const files = skill.files.length > 0 ? skill.files : [{ path: 'SKILL.md' }];
+    for (const file of files) {
+      const filePath = normalizePath(file.path);
+      const required = relative ? `${relative}/${filePath}` : filePath;
+      if (!present.has(required)) missing.add(required);
+    }
+  }
+  return [...missing];
 }
 
 export function relativeToPackage(

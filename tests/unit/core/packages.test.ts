@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   countComponents,
   findManifestDirs,
+  missingPackageSkillFiles,
   nearestPackageDir,
   packageFilePaths,
   relativeToPackage,
 } from '../../../src/core/packages.js';
+import type { RegistryEntry } from '../../../src/core/types.js';
 
 const paths = [
   '.claude-plugin/plugin.json',
@@ -85,6 +87,125 @@ describe('packageFilePaths', () => {
     expect(files).not.toContain('docs/readme.md');
     expect(files).not.toContain('tests/fixture/SKILL.md');
     expect(files).not.toContain('plugins/team-a/skills/review/SKILL.md');
+  });
+
+  it('includes all files under grouped skill directories outside standard folders', () => {
+    const nestedPaths = [
+      'plugins/pstack/.cursor-plugin/plugin.json',
+      'plugins/pstack/automations/benny/skills/reproduce/SKILL.md',
+      'plugins/pstack/automations/benny/skills/reproduce/scripts/run.sh',
+      'plugins/pstack/.claude/skills/hidden/SKILL.md',
+      'plugins/pstack/.agents/skills/shared/SKILL.md',
+      'plugins/pstack/docs/notes.md',
+      'plugins/pstack/nested/.claude-plugin/plugin.json',
+      'plugins/pstack/nested/skills/other/SKILL.md',
+    ];
+    const dirs = findManifestDirs(nestedPaths);
+    const skillDirs = [
+      'plugins/pstack/automations/benny/skills/reproduce',
+      'plugins/pstack/.claude/skills/hidden',
+      'plugins/pstack/.agents/skills/shared',
+      'plugins/pstack/nested/skills/other',
+    ];
+    expect(
+      packageFilePaths('plugins/pstack', nestedPaths, dirs, skillDirs),
+    ).toEqual([
+      'plugins/pstack/.cursor-plugin/plugin.json',
+      'plugins/pstack/automations/benny/skills/reproduce/SKILL.md',
+      'plugins/pstack/automations/benny/skills/reproduce/scripts/run.sh',
+      'plugins/pstack/.claude/skills/hidden/SKILL.md',
+      'plugins/pstack/.agents/skills/shared/SKILL.md',
+    ]);
+  });
+
+  it('includes the whole package when the package directory is the skill', () => {
+    const rootSkillPaths = [
+      'plugins/root-skill/.claude-plugin/plugin.json',
+      'plugins/root-skill/SKILL.md',
+      'plugins/root-skill/references/guide.md',
+      'plugins/root-skill/assets/logo.svg',
+    ];
+    const dirs = findManifestDirs(rootSkillPaths);
+    expect(
+      packageFilePaths('plugins/root-skill', rootSkillPaths, dirs, [
+        'plugins/root-skill',
+      ]),
+    ).toEqual(rootSkillPaths);
+  });
+});
+
+describe('missingPackageSkillFiles', () => {
+  const file = (path: string) => ({
+    path,
+    size: 1,
+    sha256: 'a'.repeat(64),
+  });
+  const makeEntry = (
+    files: string[],
+    skills: Array<{ path: string; files: string[] }>,
+  ) =>
+    ({
+      source: { path: 'plugins/pstack' },
+      files: files.map(file),
+      skills: skills.map((skill) => ({
+        id: skill.path,
+        name: skill.path,
+        description: '',
+        path: skill.path,
+        hash: 'b'.repeat(64),
+        files: skill.files.map(file),
+      })),
+    }) as unknown as Pick<RegistryEntry, 'source' | 'files' | 'skills'>;
+
+  it('reports skill files that are absent from the package file manifest', () => {
+    const entry = makeEntry(
+      ['.cursor-plugin/plugin.json'],
+      [
+        {
+          path: 'plugins/pstack/skills/one',
+          files: ['SKILL.md', 'scripts/run.sh'],
+        },
+        {
+          path: 'plugins/pstack/automations/benny/skills/two',
+          files: ['SKILL.md'],
+        },
+      ],
+    );
+    expect(missingPackageSkillFiles(entry)).toEqual([
+      'skills/one/SKILL.md',
+      'skills/one/scripts/run.sh',
+      'automations/benny/skills/two/SKILL.md',
+    ]);
+  });
+
+  it('returns no missing files when every skill file is covered', () => {
+    const entry = makeEntry(
+      [
+        '.cursor-plugin/plugin.json',
+        'skills/one/SKILL.md',
+        'skills/one/scripts/run.sh',
+        'automations/benny/skills/two/SKILL.md',
+      ],
+      [
+        {
+          path: 'plugins/pstack/skills/one',
+          files: ['SKILL.md', 'scripts/run.sh'],
+        },
+        {
+          path: 'plugins/pstack/automations/benny/skills/two',
+          files: ['SKILL.md'],
+        },
+      ],
+    );
+    expect(missingPackageSkillFiles(entry)).toEqual([]);
+  });
+
+  it('requires SKILL.md when a skill carries no file manifest', () => {
+    const entry = makeEntry(
+      ['.cursor-plugin/plugin.json'],
+      [{ path: 'plugins/pstack/skills/one', files: [] }],
+    );
+    expect(missingPackageSkillFiles(entry)).toEqual(['skills/one/SKILL.md']);
   });
 });
 

@@ -147,7 +147,12 @@ export async function buildPackageEntries(options: {
       options.onDrop?.({ id, name, path: dir });
       continue;
     }
-    const selected = packageFilePaths(dir, files, manifestDirs);
+    const selected = packageFilePaths(
+      dir,
+      files,
+      manifestDirs,
+      skills.map((skill) => skill.path),
+    );
     const rootDir = dir ? join(root, dir) : root;
     const skillPaths = skills.map((skill) =>
       relativeToPackage(skill.path, dir),

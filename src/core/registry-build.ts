@@ -7,6 +7,7 @@ import { checkContent } from './content/scan.js';
 import { hashSkillDir, walkSkillFiles } from './fs-utils.js';
 import { validateSkillDir } from './manifest.js';
 import { buildPackageEntries, type RepoSkillInput } from './package-build.js';
+import { missingPackageSkillFiles } from './packages.js';
 import type { RegistryFetcher } from './registry-fetcher.js';
 import { buildFileManifest } from './registry-manifest.js';
 import { expandSources, type SourceConfig } from './registry-source.js';
@@ -292,6 +293,17 @@ export async function buildRegistry(options: {
         });
         for (const entry of packageEntries) {
           if (matchesExclude(entry.source.path, source.exclude)) continue;
+          const missing = missingPackageSkillFiles(entry);
+          if (missing.length > 0) {
+            const preview = missing.slice(0, 5).join(', ');
+            const remainder =
+              missing.length > 5 ? ` (+${missing.length - 5} more)` : '';
+            failures.push({
+              repo: `${repo}/${entry.source.path || entry.id}`,
+              message: `package file manifest is missing skill files: ${preview}${remainder}`,
+            });
+            continue;
+          }
           entries.set(entry.id, entry);
         }
       } finally {
