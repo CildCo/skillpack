@@ -239,9 +239,23 @@ impl RegistryService {
         if effective.is_empty() {
             return self.bundled().await;
         }
-        match self.read_disk_cached(home, &effective).await {
-            Some(loaded) => Some(loaded),
-            None => self.bundled().await,
+        let cached = self.read_disk_cached(home, &effective).await;
+        let bundled = if explicit_registry_url(config).is_none() {
+            self.bundled().await
+        } else {
+            None
+        };
+        if let (Some(cached), Some(bundled)) = (cached.as_ref(), bundled.as_ref()) {
+            if bundled.index.generated_at > cached.index.generated_at {
+                return Some(bundled.clone());
+            }
+        }
+        match cached {
+            Some(cached) => Some(cached),
+            None => match bundled {
+                Some(bundled) => Some(bundled),
+                None => self.bundled().await,
+            },
         }
     }
 
@@ -252,8 +266,15 @@ impl RegistryService {
             .and_then(|raw| serde_json::from_str::<RegistryMeta>(&raw).ok())
             .map(|meta| meta.source_url);
         if let Some(url) = meta_url {
-            if let Some(loaded) = self.read_disk_cached(home, &url).await {
-                return Some(loaded);
+            if let Some(cached) = self.read_disk_cached(home, &url).await {
+                if official_index_url().as_deref() == Some(url.as_str()) {
+                    if let Some(bundled) = self.bundled().await {
+                        if bundled.index.generated_at > cached.index.generated_at {
+                            return Some(bundled);
+                        }
+                    }
+                }
+                return Some(cached);
             }
         }
         self.bundled().await
@@ -714,16 +735,24 @@ pub async fn read_index_meta(home: &str) -> Option<IndexMeta> {
 
 pub async fn read_index_meta_for(home: &str, config: &SkillpackConfig) -> Option<IndexMeta> {
     let effective = resolve_registry_url(config);
-    if !effective.is_empty() {
-        if let Ok(raw) = fs::read_to_string(index_meta_path(home)).await {
-            if let Ok(meta) = parse_meta(&raw) {
-                if meta.index_url == effective {
-                    return Some(meta);
-                }
+    let cached = if effective.is_empty() {
+        None
+    } else {
+        fs::read_to_string(index_meta_path(home))
+            .await
+            .ok()
+            .and_then(|raw| parse_meta(&raw).ok())
+            .filter(|meta| meta.index_url == effective)
+    };
+    let bundled = parse_meta(BUNDLED_META).ok();
+    if explicit_registry_url(config).is_none() {
+        if let (Some(cached), Some(bundled)) = (cached.as_ref(), bundled.as_ref()) {
+            if bundled.generated_at > cached.generated_at {
+                return Some(bundled.clone());
             }
         }
     }
-    parse_meta(BUNDLED_META).ok()
+    cached.or(bundled)
 }
 
 fn summarize_meta(meta: &IndexMeta) -> RemoteMetaSummary {
@@ -1423,6 +1452,20 @@ mod service_tests {
     }
 
     fn write_index(home: &str, generated_at: &str, entry_id: Option<&str>) {
+        write_index_with_url(
+            home,
+            generated_at,
+            entry_id,
+            "https://example.test/index.json",
+        );
+    }
+
+    fn write_index_with_url(
+        home: &str,
+        generated_at: &str,
+        entry_id: Option<&str>,
+        registry_url: &str,
+    ) {
         let entries = match entry_id {
             Some(id) => vec![json!({
                 "id": id,
@@ -1454,7 +1497,7 @@ mod service_tests {
         let index = json!({
             "schemaVersion": 4,
             "generatedAt": generated_at,
-            "registryUrl": "https://example.test/index.json",
+            "registryUrl": registry_url,
             "entries": entries
         });
         std_fs::write(
@@ -1465,6 +1508,50 @@ mod service_tests {
             serde_json::to_string_pretty(&index).unwrap(),
         )
         .unwrap();
+    }
+
+    fn write_index_meta(home: &str, generated_at: &str, index_url: &str) {
+        let meta = json!({
+            "schemaVersion": 1,
+            "generatedAt": generated_at,
+            "entryCount": 1,
+            "tierCounts": { "official": 1, "verified": 0, "community": 0, "blocked": 0 },
+            "sources": [],
+            "indexHash": "a".repeat(64),
+            "indexUrl": index_url,
+        });
+        std_fs::write(
+            Path::new(home)
+                .join(".skillpack")
+                .join("registry")
+                .join("index.meta.json"),
+            serde_json::to_string_pretty(&meta).unwrap(),
+        )
+        .unwrap();
+    }
+
+    static OFFICIAL_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    struct EnvVarGuard {
+        key: &'static str,
+        previous: Option<String>,
+    }
+
+    impl EnvVarGuard {
+        fn set(key: &'static str, value: &str) -> Self {
+            let previous = std::env::var(key).ok();
+            std::env::set_var(key, value);
+            Self { key, previous }
+        }
+    }
+
+    impl Drop for EnvVarGuard {
+        fn drop(&mut self) {
+            match &self.previous {
+                Some(value) => std::env::set_var(self.key, value),
+                None => std::env::remove_var(self.key),
+            }
+        }
     }
 
     fn write_meta(home: &str, source_url: &str, index_hash: Option<&str>) {
@@ -1582,6 +1669,55 @@ mod service_tests {
             .index
             .unwrap();
         assert!(!Arc::ptr_eq(&first, &second));
+    }
+
+    #[tokio::test]
+    async fn official_source_prefers_newer_bundled_index_and_keeps_newer_cache() {
+        let _env_lock = OFFICIAL_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let _repo = EnvVarGuard::set("SKILLPACK_OFFICIAL_REPO", "example/skillpack");
+        let _branch = EnvVarGuard::set("SKILLPACK_OFFICIAL_BRANCH", "main");
+        let official_url =
+            "https://raw.githubusercontent.com/example/skillpack/main/registry/index.json";
+        let bundled: RegistryIndex = serde_json::from_str(BUNDLED_INDEX).unwrap();
+        let bundled_meta = parse_meta(BUNDLED_META).unwrap();
+        let config = parse_config(json!({})).unwrap();
+        let service = RegistryService::new();
+
+        let old_home = temp_home("official-old");
+        write_index_with_url(
+            &old_home,
+            "2000-01-01T00:00:00.000Z",
+            Some("stale-entry"),
+            official_url,
+        );
+        write_meta(&old_home, official_url, None);
+        write_index_meta(&old_home, "2000-01-01T00:00:00.000Z", official_url);
+        let cache = service.read_cache_for(&old_home, &config).await.unwrap();
+        let index = cache.index.unwrap();
+        assert_eq!(index.generated_at, bundled.generated_at);
+        assert!(cache.meta.unwrap().source_url.starts_with("bundled://"));
+        let local_meta = read_index_meta_for(&old_home, &config).await.unwrap();
+        assert_eq!(local_meta.generated_at, bundled_meta.generated_at);
+        assert_eq!(local_meta.index_hash, bundled_meta.index_hash);
+
+        let new_home = temp_home("official-new");
+        write_index_with_url(
+            &new_home,
+            "2999-01-01T00:00:00.000Z",
+            Some("future-entry"),
+            official_url,
+        );
+        write_meta(&new_home, official_url, None);
+        write_index_meta(&new_home, "2999-01-01T00:00:00.000Z", official_url);
+        let cache = service.read_cache_for(&new_home, &config).await.unwrap();
+        let index = cache.index.unwrap();
+        assert_eq!(index.generated_at, "2999-01-01T00:00:00.000Z");
+        assert_eq!(index.entries[0].id, "future-entry");
+        assert_eq!(cache.meta.unwrap().source_url, official_url);
+        let local_meta = read_index_meta_for(&new_home, &config).await.unwrap();
+        assert_eq!(local_meta.generated_at, "2999-01-01T00:00:00.000Z");
     }
 
     #[tokio::test]

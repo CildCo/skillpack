@@ -4,7 +4,7 @@
 
 The registry is built from `registry/sources.yaml`, `registry/directories/*.yaml`, and `registry/marketplaces.yaml`. Every entry pins a repository, path, commit, and content hash. The app reconstructs download URLs from those values and does not trust download links stored in the index.
 
-The app ships with a bundled index for offline use. When an official repository is configured at build time, or a custom index URL is set in Settings, the app can compare a small `index.meta.json` summary with the local copy.
+The app ships with a bundled index for offline use. For the official registry, the app uses whichever of the cached index and the bundled index is newer, so installing a new app release can bring a newer catalog without waiting for a refresh. Custom index URLs always prefer their own cache. When an official repository is configured at build time, or a custom index URL is set in Settings, the app can compare a small `index.meta.json` summary with the local copy.
 
 ## Checking and refreshing
 
