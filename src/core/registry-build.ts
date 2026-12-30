@@ -290,7 +290,10 @@ export async function buildRegistry(options: {
           skills: repoSkills,
           onDrop: (item) => dropped.push(item),
         });
-        for (const entry of packageEntries) entries.set(entry.id, entry);
+        for (const entry of packageEntries) {
+          if (matchesExclude(entry.source.path, source.exclude)) continue;
+          entries.set(entry.id, entry);
+        }
       } finally {
         await rm(extractDir, { recursive: true, force: true });
       }

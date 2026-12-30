@@ -94,6 +94,49 @@ describe('buildRegistry', () => {
     expect(report.failures).toEqual([]);
   });
 
+  it('skips packages from excluded source paths', async () => {
+    const registryDir = tempDir('registry-');
+    writeFileSync(
+      join(registryDir, 'sources.yaml'),
+      [
+        'sources:',
+        '  - id: cursor',
+        '    type: github-repo',
+        '    repo: example/cursor',
+        '    ref: main',
+        '    include: ["**/skills/**"]',
+        '    exclude: ["pstack/**", "harness/**"]',
+      ].join('\n'),
+    );
+    writeFileSync(join(registryDir, 'blocked.yaml'), 'blocked: []\n');
+    writeFileSync(join(registryDir, 'verified.yaml'), 'verified: []\n');
+    const manifest = (name: string) =>
+      `---\nname: ${name}\ndescription: ${name} skill\n---\n`;
+    const plugin = (name: string) =>
+      JSON.stringify({ name, description: `${name} plugin`, license: 'MIT' });
+    const archive = await archiveWithFiles({
+      'pstack/.cursor-plugin/plugin.json': plugin('pstack'),
+      'pstack/agents/reviewer.md': 'agent',
+      'pstack/skills/architect/SKILL.md': manifest('architect'),
+      'harness/pstack/claude-code/.claude-plugin/plugin.json': plugin('pstack'),
+      'harness/pstack/claude-code/agents/reviewer.md': 'agent',
+      'harness/pstack/claude-code/skills/architect/SKILL.md':
+        manifest('architect'),
+      'other/.cursor-plugin/plugin.json': plugin('other'),
+      'other/skills/one/SKILL.md': manifest('one'),
+    });
+    const fetcher: RegistryFetcher = {
+      resolveCommit: async () => 'a'.repeat(40),
+      repoMeta: async () => ({ stars: 1000, license: 'MIT', pushedAt: 'x' }),
+      fetchArchive: async () => archive,
+    };
+    const { index } = await buildRegistry({ registryDir, fetcher });
+    expect(index.entries.map((entry) => entry.name)).toEqual(['other']);
+    expect(index.entries[0].skills?.map((skill) => skill.name)).toEqual([
+      'one',
+    ]);
+  });
+
   it('builds entries, scans content, uses source tiers, and skips blocked ids', async () => {
     const registryDir = tempDir('registry-');
     writeFileSync(
