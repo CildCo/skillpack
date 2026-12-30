@@ -24,6 +24,23 @@ describe('findManifestDirs', () => {
   it('finds nested manifest directories', () => {
     expect(findManifestDirs(paths)).toEqual(['', 'plugins/team-a']);
   });
+
+  it('recognizes cursor plugin manifests', () => {
+    const cursorPaths = [
+      'plugins/pstack/.cursor-plugin/plugin.json',
+      'plugins/pstack/skills/one/SKILL.md',
+      'docs/guide.md',
+    ];
+    const dirs = findManifestDirs(cursorPaths);
+    expect(dirs).toEqual(['plugins/pstack']);
+    expect(nearestPackageDir('plugins/pstack/skills/one', dirs)).toBe(
+      'plugins/pstack',
+    );
+    expect(packageFilePaths('plugins/pstack', cursorPaths, dirs)).toEqual([
+      'plugins/pstack/.cursor-plugin/plugin.json',
+      'plugins/pstack/skills/one/SKILL.md',
+    ]);
+  });
 });
 
 describe('nearestPackageDir', () => {

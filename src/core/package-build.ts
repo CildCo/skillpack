@@ -49,7 +49,7 @@ interface ManifestInfo {
 
 async function readManifest(root: string, dir: string): Promise<ManifestInfo> {
   const info: ManifestInfo = { dir };
-  for (const kind of ['.claude-plugin', '.codex-plugin']) {
+  for (const kind of ['.claude-plugin', '.codex-plugin', '.cursor-plugin']) {
     try {
       const raw = await readFile(join(root, dir, kind, 'plugin.json'), 'utf8');
       const json = JSON.parse(raw) as Record<string, unknown>;

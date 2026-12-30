@@ -44,7 +44,9 @@ export function filterRegistryEntries(
         .join(' ');
       const haystack = `${entry.name} ${entry.description} ${
         filters.translations?.entries?.[entry.id] ?? ''
-      } ${entry.categories.join(' ')} ${categoryText} ${skillText}`.toLowerCase();
+      } ${entry.source.repo} ${entry.sourceId ?? ''} ${entry.categories.join(
+        ' ',
+      )} ${categoryText} ${skillText}`.toLowerCase();
       if (!haystack.includes(query)) return false;
     }
     const summary = (entry.skills ?? []).reduce((total, skill) => {

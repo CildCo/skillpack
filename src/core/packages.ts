@@ -1,6 +1,7 @@
 import type { RegistryComponentCount } from './types.js';
 
-const MANIFEST_RE = /(^|\/)(\.claude-plugin|\.codex-plugin)\/plugin\.json$/;
+const MANIFEST_RE =
+  /(^|\/)(\.claude-plugin|\.codex-plugin|\.cursor-plugin)\/plugin\.json$/;
 const COMPONENT_PREFIXES = ['skills/', 'commands/', 'agents/', 'hooks/'];
 
 export function normalizePath(path: string): string {

@@ -105,6 +105,53 @@ describe('buildPackageEntries', () => {
     expect(single?.skills).toHaveLength(1);
   });
 
+  it('groups cursor plugin skills using cursor manifest metadata', async () => {
+    const root = await mkdtemp(join(process.cwd(), 'tmp', 'cursor-pkg-'));
+    await mkdir(join(root, 'plugins/pstack/.cursor-plugin'), {
+      recursive: true,
+    });
+    await writeFile(
+      join(root, 'plugins/pstack/.cursor-plugin/plugin.json'),
+      JSON.stringify({
+        name: 'pstack',
+        description: 'pstack workflows',
+        version: '0.15.51',
+        license: 'MIT',
+      }),
+    );
+    const one = await skill(root, 'plugins/pstack/skills/one', 'one');
+    const two = await skill(root, 'plugins/pstack/skills/two', 'two');
+    const entries = await buildPackageEntries({
+      root,
+      repo: 'cursor/plugins',
+      commit: 'a'.repeat(40),
+      ref: 'main',
+      files: [
+        'plugins/pstack/.cursor-plugin/plugin.json',
+        'plugins/pstack/skills/one/SKILL.md',
+        'plugins/pstack/skills/two/SKILL.md',
+      ],
+      meta: {
+        stars: 5,
+        lastCommit: '2026-12-10T00:00:00Z',
+        license: 'unknown',
+        tier: 'official',
+        compatibility: {},
+      },
+      skills: [one, two],
+    });
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      kind: 'package',
+      name: 'pstack',
+      description: 'pstack workflows',
+      version: '0.15.51',
+      license: 'MIT',
+    });
+    expect(entries[0].skills?.map((item) => item.name)).toEqual(['one', 'two']);
+  });
+
   it('drops manifest packages that have nothing installable', async () => {
     const root = await mkdtemp(join(process.cwd(), 'tmp', 'pkgdrop-'));
     await mkdir(join(root, 'plugins/empty/.claude-plugin'), {

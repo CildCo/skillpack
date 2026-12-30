@@ -267,3 +267,13 @@ sources:
     include: ["skills/**"]
     categories: [design]
     compatibility: { claude: native, codex: unknown, continue: unknown }
+  - id: cursor-plugins
+    type: github-repo
+    repo: cursor/plugins
+    ref: main
+    tier: official
+    minStars: 1000
+    include: ["**/skills/**"]
+    exclude: ["pstack/**", "harness/**", "node_modules/**"]
+    categories: [engineering, productivity]
+    compatibility: { claude: native, codex: unknown, continue: unknown }

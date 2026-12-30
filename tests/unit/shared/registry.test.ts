@@ -84,6 +84,29 @@ describe('registry filtering', () => {
     ).not.toContain('old');
   });
 
+  it('matches source repository and source id in search', () => {
+    const sourced = entry({
+      id: 'pstack',
+      name: 'pstack',
+      description: 'agent workflows',
+      sourceId: 'cursor-plugins',
+      source: {
+        ...entry({}).source,
+        repo: 'cursor/plugins',
+      },
+    });
+    expect(
+      filterRegistryEntries([sourced], { query: 'cursor/plugins' }).map(
+        (item) => item.id,
+      ),
+    ).toEqual(['pstack']);
+    expect(
+      filterRegistryEntries([sourced], { query: 'cursor-plugins' }).map(
+        (item) => item.id,
+      ),
+    ).toEqual(['pstack']);
+  });
+
   it('matches localized category labels in search', () => {
     const result = filterRegistryEntries(entries, {
       query: '设计',
