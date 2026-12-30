@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-28T03:13:51.922Z",
-  "entryCount": 1129,
+  "generatedAt": "2026-12-30T00:32:36.779Z",
+  "entryCount": 1093,
   "skipped": [],
   "dropped": [
     {
@@ -177,6 +177,2971 @@
       "id": "egonex-ai-understand-anything-package-root",
       "name": "understand-anything",
       "path": ""
+    },
+    {
+      "id": "wshobson-agents-package-root",
+      "name": "claude-code-workflows",
+      "path": ""
+    },
+    {
+      "id": "cursor-plugins-package-third-party-x",
+      "name": "x",
+      "path": "third_party/x"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-dx",
+      "name": "dx",
+      "path": "third_party/dx"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-hq",
+      "name": "hq",
+      "path": "third_party/hq"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-fyn",
+      "name": "fyn",
+      "path": "third_party/fyn"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-jet",
+      "name": "jet",
+      "path": "third_party/jet"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mem",
+      "name": "mem",
+      "path": "third_party/mem"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-ppl",
+      "name": "ppl",
+      "path": "third_party/ppl"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-rho",
+      "name": "rho",
+      "path": "third_party/rho"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-ajel",
+      "name": "ajel",
+      "path": "third_party/ajel"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-bill",
+      "name": "bill",
+      "path": "third_party/bill"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-brex",
+      "name": "brex",
+      "path": "third_party/brex"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-clay",
+      "name": "clay",
+      "path": "third_party/clay"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-cobl",
+      "name": "cobl",
+      "path": "third_party/cobl"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-coda",
+      "name": "coda",
+      "path": "third_party/coda"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-dewa",
+      "name": "dewa",
+      "path": "third_party/dewa"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-emma",
+      "name": "emma",
+      "path": "third_party/emma"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-esky",
+      "name": "esky",
+      "path": "third_party/esky"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-folk",
+      "name": "folk",
+      "path": "third_party/folk"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-gong",
+      "name": "gong",
+      "path": "third_party/gong"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-guru",
+      "name": "guru",
+      "path": "third_party/guru"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-item",
+      "name": "item",
+      "path": "third_party/item"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-jinu",
+      "name": "jinu",
+      "path": "third_party/jinu"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-lark",
+      "name": "lark",
+      "path": "third_party/lark"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-lmty",
+      "name": "lmty",
+      "path": "third_party/lmty"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-loot",
+      "name": "loot",
+      "path": "third_party/loot"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-luma",
+      "name": "luma",
+      "path": "third_party/luma"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mesh",
+      "name": "mesh",
+      "path": "third_party/mesh"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-reap",
+      "name": "reap",
+      "path": "third_party/reap"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-redo",
+      "name": "redo",
+      "path": "third_party/redo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-take",
+      "name": "take",
+      "path": "third_party/take"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tiro",
+      "name": "tiro",
+      "path": "third_party/tiro"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-toku",
+      "name": "toku",
+      "path": "third_party/toku"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-vinc",
+      "name": "vinc",
+      "path": "third_party/vinc"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-vizi",
+      "name": "vizi",
+      "path": "third_party/vizi"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-wego",
+      "name": "wego",
+      "path": "third_party/wego"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-wren",
+      "name": "wren",
+      "path": "third_party/wren"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-xero",
+      "name": "xero",
+      "path": "third_party/xero"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-zoom",
+      "name": "zoom",
+      "path": "third_party/zoom"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-anydo",
+      "name": "anydo",
+      "path": "third_party/anydo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-apero",
+      "name": "apero",
+      "path": "third_party/apero"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-ashby",
+      "name": "ashby",
+      "path": "third_party/ashby"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-attio",
+      "name": "attio",
+      "path": "third_party/attio"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-axiom",
+      "name": "axiom",
+      "path": "third_party/axiom"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-befit",
+      "name": "befit",
+      "path": "third_party/befit"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-bitly",
+      "name": "bitly",
+      "path": "third_party/bitly"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-blogr",
+      "name": "blogr",
+      "path": "third_party/blogr"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-bonez",
+      "name": "bonez",
+      "path": "third_party/bonez"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-brevo",
+      "name": "brevo",
+      "path": "third_party/brevo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-canny",
+      "name": "canny",
+      "path": "third_party/canny"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-clave",
+      "name": "clave",
+      "path": "third_party/clave"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-cleri",
+      "name": "cleri",
+      "path": "third_party/cleri"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-clipy",
+      "name": "clipy",
+      "path": "third_party/clipy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-close",
+      "name": "close",
+      "path": "third_party/close"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-craft",
+      "name": "craft",
+      "path": "third_party/craft"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-dadan",
+      "name": "dadan",
+      "path": "third_party/dadan"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-dotsy",
+      "name": "dotsy",
+      "path": "third_party/dotsy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-dover",
+      "name": "dover",
+      "path": "third_party/dover"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-freee",
+      "name": "freee",
+      "path": "third_party/freee"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-front",
+      "name": "front",
+      "path": "third_party/front"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-gamma",
+      "name": "gamma",
+      "path": "third_party/gamma"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-gleap",
+      "name": "gleap",
+      "path": "third_party/gleap"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-gmail",
+      "name": "gmail",
+      "path": "third_party/gmail"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-goony",
+      "name": "goony",
+      "path": "third_party/goony"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-grain",
+      "name": "grain",
+      "path": "third_party/grain"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-gusto",
+      "name": "gusto",
+      "path": "third_party/gusto"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-hexby",
+      "name": "hexby",
+      "path": "third_party/hexby"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-jepto",
+      "name": "jepto",
+      "path": "third_party/jepto"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-manio",
+      "name": "manio",
+      "path": "third_party/manio"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-minds",
+      "name": "minds",
+      "path": "third_party/minds"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mitti",
+      "name": "mitti",
+      "path": "third_party/mitti"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-morel",
+      "name": "morel",
+      "path": "third_party/morel"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-navan",
+      "name": "navan",
+      "path": "third_party/navan"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-noise",
+      "name": "noise",
+      "path": "third_party/noise"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-oltia",
+      "name": "oltia",
+      "path": "third_party/oltia"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-oneup",
+      "name": "oneup",
+      "path": "third_party/oneup"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-oobit",
+      "name": "oobit",
+      "path": "third_party/oobit"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-otter",
+      "name": "otter",
+      "path": "third_party/otter"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-panta",
+      "name": "panta",
+      "path": "third_party/panta"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-peasy",
+      "name": "peasy",
+      "path": "third_party/peasy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-phare",
+      "name": "phare",
+      "path": "third_party/phare"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-plaud",
+      "name": "plaud",
+      "path": "third_party/plaud"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-plivo",
+      "name": "plivo",
+      "path": "third_party/plivo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-ploid",
+      "name": "ploid",
+      "path": "third_party/ploid"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-pollo",
+      "name": "pollo",
+      "path": "third_party/pollo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-prpal",
+      "name": "prpal",
+      "path": "third_party/prpal"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-pulsy",
+      "name": "pulsy",
+      "path": "third_party/pulsy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-pylon",
+      "name": "pylon",
+      "path": "third_party/pylon"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-qadvo",
+      "name": "qadvo",
+      "path": "third_party/qadvo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-relay",
+      "name": "relay",
+      "path": "third_party/relay"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-runta",
+      "name": "runta",
+      "path": "third_party/runta"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-scite",
+      "name": "scite",
+      "path": "third_party/scite"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-seepm",
+      "name": "seepm",
+      "path": "third_party/seepm"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sinea",
+      "name": "sinea",
+      "path": "third_party/sinea"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sleek",
+      "name": "sleek",
+      "path": "third_party/sleek"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sota2",
+      "name": "sota2",
+      "path": "third_party/sota2"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-synch",
+      "name": "synch",
+      "path": "third_party/synch"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tally",
+      "name": "tally",
+      "path": "third_party/tally"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-teams",
+      "name": "teams",
+      "path": "third_party/teams"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tesla",
+      "name": "tesla",
+      "path": "third_party/tesla"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-todev",
+      "name": "todev",
+      "path": "third_party/todev"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tomba",
+      "name": "tomba",
+      "path": "third_party/tomba"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-torim",
+      "name": "torim",
+      "path": "third_party/torim"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-vanta",
+      "name": "vanta",
+      "path": "third_party/vanta"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-wabee",
+      "name": "wabee",
+      "path": "third_party/wabee"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-webex",
+      "name": "webex",
+      "path": "third_party/webex"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-wrike",
+      "name": "wrike",
+      "path": "third_party/wrike"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-x-ads",
+      "name": "x-ads",
+      "path": "third_party/x-ads"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-zarla",
+      "name": "zarla",
+      "path": "third_party/zarla"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-admoji",
+      "name": "admoji",
+      "path": "third_party/admoji"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-adplug",
+      "name": "adplug",
+      "path": "third_party/adplug"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-ahrefs",
+      "name": "ahrefs",
+      "path": "third_party/ahrefs"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-apogee",
+      "name": "apogee",
+      "path": "third_party/apogee"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-arfiti",
+      "name": "arfiti",
+      "path": "third_party/arfiti"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-bitget",
+      "name": "bitget",
+      "path": "third_party/bitget"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-buffer",
+      "name": "buffer",
+      "path": "third_party/buffer"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-buildy",
+      "name": "buildy",
+      "path": "third_party/buildy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-buzzfy",
+      "name": "buzzfy",
+      "path": "third_party/buzzfy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-chartd",
+      "name": "chartd",
+      "path": "third_party/chartd"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-concur",
+      "name": "concur",
+      "path": "third_party/concur"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-domoai",
+      "name": "domoai",
+      "path": "third_party/domoai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-engine",
+      "name": "engine",
+      "path": "third_party/engine"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-everyn",
+      "name": "everyn",
+      "path": "third_party/everyn"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-evpick",
+      "name": "evpick",
+      "path": "third_party/evpick"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-fathom",
+      "name": "fathom",
+      "path": "third_party/fathom"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-feishu",
+      "name": "feishu",
+      "path": "third_party/feishu"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-filify",
+      "name": "filify",
+      "path": "third_party/filify"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-finary",
+      "name": "finary",
+      "path": "third_party/finary"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-foliyo",
+      "name": "foliyo",
+      "path": "third_party/foliyo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-getimg",
+      "name": "getimg",
+      "path": "third_party/getimg"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-github",
+      "name": "github",
+      "path": "third_party/github"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-hunter",
+      "name": "hunter",
+      "path": "third_party/hunter"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-ipinfo",
+      "name": "ipinfo",
+      "path": "third_party/ipinfo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-italic",
+      "name": "italic",
+      "path": "third_party/italic"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-juicer",
+      "name": "juicer",
+      "path": "third_party/juicer"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-kaizer",
+      "name": "kaizer",
+      "path": "third_party/kaizer"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-leapio",
+      "name": "leapio",
+      "path": "third_party/leapio"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-manner",
+      "name": "manner",
+      "path": "third_party/manner"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mirame",
+      "name": "mirame",
+      "path": "third_party/mirame"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-nansen",
+      "name": "nansen",
+      "path": "third_party/nansen"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-newegg",
+      "name": "newegg",
+      "path": "third_party/newegg"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-nolang",
+      "name": "nolang",
+      "path": "third_party/nolang"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-nonito",
+      "name": "nonito",
+      "path": "third_party/nonito"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-nubank",
+      "name": "nubank",
+      "path": "third_party/nubank"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-onepay",
+      "name": "onepay",
+      "path": "third_party/onepay"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-owlixi",
+      "name": "owlixi",
+      "path": "third_party/owlixi"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-parloa",
+      "name": "parloa",
+      "path": "third_party/parloa"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-paypal",
+      "name": "paypal",
+      "path": "third_party/paypal"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-peakai",
+      "name": "peakai",
+      "path": "third_party/peakai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-phrase",
+      "name": "phrase",
+      "path": "third_party/phrase"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-pierce",
+      "name": "pierce",
+      "path": "third_party/pierce"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-pinata",
+      "name": "pinata",
+      "path": "third_party/pinata"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-plunko",
+      "name": "plunko",
+      "path": "third_party/plunko"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-poppin",
+      "name": "poppin",
+      "path": "third_party/poppin"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-ppc-io",
+      "name": "ppc-io",
+      "path": "third_party/ppc-io"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-publer",
+      "name": "publer",
+      "path": "third_party/publer"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-raygun",
+      "name": "raygun",
+      "path": "third_party/raygun"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-reddit",
+      "name": "reddit",
+      "path": "third_party/reddit"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-reland",
+      "name": "reland",
+      "path": "third_party/reland"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-rillet",
+      "name": "rillet",
+      "path": "third_party/rillet"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-seline",
+      "name": "seline",
+      "path": "third_party/seline"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sensya",
+      "name": "sensya",
+      "path": "third_party/sensya"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-square",
+      "name": "square",
+      "path": "third_party/square"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-stable",
+      "name": "stable",
+      "path": "third_party/stable"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-strava",
+      "name": "strava",
+      "path": "third_party/strava"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-subbly",
+      "name": "subbly",
+      "path": "third_party/subbly"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tactiq",
+      "name": "tactiq",
+      "path": "third_party/tactiq"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tradic",
+      "name": "tradic",
+      "path": "third_party/tradic"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-trello",
+      "name": "trello",
+      "path": "third_party/trello"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tripsy",
+      "name": "tripsy",
+      "path": "third_party/tripsy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-twenty",
+      "name": "twenty",
+      "path": "third_party/twenty"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-upwork",
+      "name": "upwork",
+      "path": "third_party/upwork"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-vinify",
+      "name": "vinify",
+      "path": "third_party/vinify"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-vonage",
+      "name": "vonage",
+      "path": "third_party/vonage"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-wander",
+      "name": "wander",
+      "path": "third_party/wander"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-webull",
+      "name": "webull",
+      "path": "third_party/webull"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-zuvrel",
+      "name": "zuvrel",
+      "path": "third_party/zuvrel"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-17track",
+      "name": "17track",
+      "path": "third_party/17track"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-aiapply",
+      "name": "aiapply",
+      "path": "third_party/aiapply"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-alchemy",
+      "name": "alchemy",
+      "path": "third_party/alchemy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-ambrook",
+      "name": "ambrook",
+      "path": "third_party/ambrook"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-artlist",
+      "name": "artlist",
+      "path": "third_party/artlist"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-astorie",
+      "name": "astorie",
+      "path": "third_party/astorie"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-beacons",
+      "name": "beacons",
+      "path": "third_party/beacons"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-beehiiv",
+      "name": "beehiiv",
+      "path": "third_party/beehiiv"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-bilance",
+      "name": "bilance",
+      "path": "third_party/bilance"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-binance",
+      "name": "binance",
+      "path": "third_party/binance"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-blotato",
+      "name": "blotato",
+      "path": "third_party/blotato"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-chat613",
+      "name": "chat613",
+      "path": "third_party/chat613"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-clappie",
+      "name": "clappie",
+      "path": "third_party/clappie"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-clarifo",
+      "name": "clarifo",
+      "path": "third_party/clarifo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-convoke",
+      "name": "convoke",
+      "path": "third_party/convoke"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-covanic",
+      "name": "covanic",
+      "path": "third_party/covanic"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-daloopa",
+      "name": "daloopa",
+      "path": "third_party/daloopa"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-data4ai",
+      "name": "data4ai",
+      "path": "third_party/data4ai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-dearcfo",
+      "name": "dearcfo",
+      "path": "third_party/dearcfo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-denkbot",
+      "name": "denkbot",
+      "path": "third_party/denkbot"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-easypdf",
+      "name": "easypdf",
+      "path": "third_party/easypdf"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-emailit",
+      "name": "emailit",
+      "path": "third_party/emailit"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-evaboot",
+      "name": "evaboot",
+      "path": "third_party/evaboot"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-expedia",
+      "name": "expedia",
+      "path": "third_party/expedia"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-factset",
+      "name": "factset",
+      "path": "third_party/factset"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-finance",
+      "name": "finance",
+      "path": "third_party/finance"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-fitbest",
+      "name": "fitbest",
+      "path": "third_party/fitbest"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-fitnito",
+      "name": "fitnito",
+      "path": "third_party/fitnito"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-flinger",
+      "name": "flinger",
+      "path": "third_party/flinger"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-godaddy",
+      "name": "godaddy",
+      "path": "third_party/godaddy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-guestar",
+      "name": "guestar",
+      "path": "third_party/guestar"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-halfway",
+      "name": "halfway",
+      "path": "third_party/halfway"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-havetml",
+      "name": "havetml",
+      "path": "third_party/havetml"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-hubspot",
+      "name": "hubspot",
+      "path": "third_party/hubspot"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-jakssem",
+      "name": "jakssem",
+      "path": "third_party/jakssem"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-jotform",
+      "name": "jotform",
+      "path": "third_party/jotform"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-jupiter",
+      "name": "jupiter",
+      "path": "third_party/jupiter"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-keboola",
+      "name": "keboola",
+      "path": "third_party/keboola"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-kira-ai",
+      "name": "kira-ai",
+      "path": "third_party/kira-ai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-klaviyo",
+      "name": "klaviyo",
+      "path": "third_party/klaviyo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mapdove",
+      "name": "mapdove",
+      "path": "third_party/mapdove"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-masonry",
+      "name": "masonry",
+      "path": "third_party/masonry"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mawsool",
+      "name": "mawsool",
+      "path": "third_party/mawsool"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-memoket",
+      "name": "memoket",
+      "path": "third_party/memoket"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-moldraw",
+      "name": "moldraw",
+      "path": "third_party/moldraw"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-muzekit",
+      "name": "muzekit",
+      "path": "third_party/muzekit"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-neatrip",
+      "name": "neatrip",
+      "path": "third_party/neatrip"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-neetokb",
+      "name": "neetokb",
+      "path": "third_party/neetokb"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-nimbata",
+      "name": "nimbata",
+      "path": "third_party/nimbata"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-noticed",
+      "name": "noticed",
+      "path": "third_party/noticed"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-onenote",
+      "name": "onenote",
+      "path": "third_party/onenote"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-ordalie",
+      "name": "ordalie",
+      "path": "third_party/ordalie"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-outlook",
+      "name": "outlook",
+      "path": "third_party/outlook"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-perigon",
+      "name": "perigon",
+      "path": "third_party/perigon"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-pikzels",
+      "name": "pikzels",
+      "path": "third_party/pikzels"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-planewx",
+      "name": "planewx",
+      "path": "third_party/planewx"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-planoly",
+      "name": "planoly",
+      "path": "third_party/planoly"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-postcue",
+      "name": "postcue",
+      "path": "third_party/postcue"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-projekt",
+      "name": "projekt",
+      "path": "third_party/projekt"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-publora",
+      "name": "publora",
+      "path": "third_party/publora"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-qa-army",
+      "name": "qa-army",
+      "path": "third_party/qa-army"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-repslog",
+      "name": "repslog",
+      "path": "third_party/repslog"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-revensi",
+      "name": "revensi",
+      "path": "third_party/revensi"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-runneth",
+      "name": "runneth",
+      "path": "third_party/runneth"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-semrush",
+      "name": "semrush",
+      "path": "third_party/semrush"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-skilllr",
+      "name": "skilllr",
+      "path": "third_party/skilllr"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-snaplii",
+      "name": "snaplii",
+      "path": "third_party/snaplii"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-snippet",
+      "name": "snippet",
+      "path": "third_party/snippet"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sparkle",
+      "name": "sparkle",
+      "path": "third_party/sparkle"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-spiking",
+      "name": "spiking",
+      "path": "third_party/spiking"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-statsig",
+      "name": "statsig",
+      "path": "third_party/statsig"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-streams",
+      "name": "streams",
+      "path": "third_party/streams"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-strokes",
+      "name": "strokes",
+      "path": "third_party/strokes"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-supered",
+      "name": "supered",
+      "path": "third_party/supered"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-taskade",
+      "name": "taskade",
+      "path": "third_party/taskade"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tenured",
+      "name": "tenured",
+      "path": "third_party/tenured"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-terrads",
+      "name": "terrads",
+      "path": "third_party/terrads"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-todoist",
+      "name": "todoist",
+      "path": "third_party/todoist"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tolstoy",
+      "name": "tolstoy",
+      "path": "third_party/tolstoy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-twelfth",
+      "name": "twelfth",
+      "path": "third_party/twelfth"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-upsmith",
+      "name": "upsmith",
+      "path": "third_party/upsmith"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-walmart",
+      "name": "walmart",
+      "path": "third_party/walmart"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-wolfram",
+      "name": "wolfram",
+      "path": "third_party/wolfram"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-workday",
+      "name": "workday",
+      "path": "third_party/workday"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-x-money",
+      "name": "x-money",
+      "path": "third_party/x-money"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-yito-ai",
+      "name": "yito-ai",
+      "path": "third_party/yito-ai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-zendesk",
+      "name": "zendesk",
+      "path": "third_party/zendesk"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-zolt-ai",
+      "name": "zolt-ai",
+      "path": "third_party/zolt-ai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-3dstudio",
+      "name": "3dstudio",
+      "path": "third_party/3dstudio"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-apitally",
+      "name": "apitally",
+      "path": "third_party/apitally"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-armorial",
+      "name": "armorial",
+      "path": "third_party/armorial"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-askedith",
+      "name": "askedith",
+      "path": "third_party/askedith"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-badonion",
+      "name": "badonion",
+      "path": "third_party/badonion"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-boom-pay",
+      "name": "boom-pay",
+      "path": "third_party/boom-pay"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-calendly",
+      "name": "calendly",
+      "path": "third_party/calendly"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-campfire",
+      "name": "campfire",
+      "path": "third_party/campfire"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-cinebody",
+      "name": "cinebody",
+      "path": "third_party/cinebody"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-codekagu",
+      "name": "codekagu",
+      "path": "third_party/codekagu"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-coinbase",
+      "name": "coinbase",
+      "path": "third_party/coinbase"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-convirza",
+      "name": "convirza",
+      "path": "third_party/convirza"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-createos",
+      "name": "createos",
+      "path": "third_party/createos"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-dashlink",
+      "name": "dashlink",
+      "path": "third_party/dashlink"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-daydream",
+      "name": "daydream",
+      "path": "third_party/daydream"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-docusign",
+      "name": "docusign",
+      "path": "third_party/docusign"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-easyship",
+      "name": "easyship",
+      "path": "third_party/easyship"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-elioplus",
+      "name": "elioplus",
+      "path": "third_party/elioplus"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-empyrean",
+      "name": "empyrean",
+      "path": "third_party/empyrean"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-expandeo",
+      "name": "expandeo",
+      "path": "third_party/expandeo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-floor-os",
+      "name": "floor-os",
+      "path": "third_party/floor-os"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-fluxnote",
+      "name": "fluxnote",
+      "path": "third_party/fluxnote"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-formaloo",
+      "name": "formaloo",
+      "path": "third_party/formaloo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-forminit",
+      "name": "forminit",
+      "path": "third_party/forminit"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-genmagic",
+      "name": "genmagic",
+      "path": "third_party/genmagic"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-gloriads",
+      "name": "gloriads",
+      "path": "third_party/gloriads"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-guruwalk",
+      "name": "guruwalk",
+      "path": "third_party/guruwalk"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-hermetiq",
+      "name": "hermetiq",
+      "path": "third_party/hermetiq"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-humetric",
+      "name": "humetric",
+      "path": "third_party/humetric"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-hypewave",
+      "name": "hypewave",
+      "path": "third_party/hypewave"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-intercom",
+      "name": "intercom",
+      "path": "third_party/intercom"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-is-halal",
+      "name": "is-halal",
+      "path": "third_party/is-halal"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-juicebox",
+      "name": "juicebox",
+      "path": "third_party/juicebox"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-koalafix",
+      "name": "koalafix",
+      "path": "third_party/koalafix"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-lido-edu",
+      "name": "lido-edu",
+      "path": "third_party/lido-edu"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-liftplan",
+      "name": "liftplan",
+      "path": "third_party/liftplan"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-memoring",
+      "name": "memoring",
+      "path": "third_party/memoring"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-meta-ads",
+      "name": "meta-ads",
+      "path": "third_party/meta-ads"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mixpanel",
+      "name": "mixpanel",
+      "path": "third_party/mixpanel"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-neetocal",
+      "name": "neetocal",
+      "path": "third_party/neetocal"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-netsuite",
+      "name": "netsuite",
+      "path": "third_party/netsuite"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-officina",
+      "name": "officina",
+      "path": "third_party/officina"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-onedrive",
+      "name": "onedrive",
+      "path": "third_party/onedrive"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-opendoor",
+      "name": "opendoor",
+      "path": "third_party/opendoor"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-outreach",
+      "name": "outreach",
+      "path": "third_party/outreach"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-paidsync",
+      "name": "paidsync",
+      "path": "third_party/paidsync"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-pixverse",
+      "name": "pixverse",
+      "path": "third_party/pixverse"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-podtyper",
+      "name": "podtyper",
+      "path": "third_party/podtyper"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-power-bi",
+      "name": "power-bi",
+      "path": "third_party/power-bi"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-profound",
+      "name": "profound",
+      "path": "third_party/profound"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-prologue",
+      "name": "prologue",
+      "path": "third_party/prologue"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-raindrop",
+      "name": "raindrop",
+      "path": "third_party/raindrop"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-reachkit",
+      "name": "reachkit",
+      "path": "third_party/reachkit"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-readwise",
+      "name": "readwise",
+      "path": "third_party/readwise"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-readyroo",
+      "name": "readyroo",
+      "path": "third_party/readyroo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-redirhub",
+      "name": "redirhub",
+      "path": "third_party/redirhub"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-rippling",
+      "name": "rippling",
+      "path": "third_party/rippling"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-rrsource",
+      "name": "rrsource",
+      "path": "third_party/rrsource"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-salsmart",
+      "name": "salsmart",
+      "path": "third_party/salsmart"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-seatgeek",
+      "name": "seatgeek",
+      "path": "third_party/seatgeek"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-shipbook",
+      "name": "shipbook",
+      "path": "third_party/shipbook"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-shopback",
+      "name": "shopback",
+      "path": "third_party/shopback"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-submagic",
+      "name": "submagic",
+      "path": "third_party/submagic"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-superset",
+      "name": "superset",
+      "path": "third_party/superset"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-surfnerd",
+      "name": "surfnerd",
+      "path": "third_party/surfnerd"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-talkmemo",
+      "name": "talkmemo",
+      "path": "third_party/talkmemo"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tinyfish",
+      "name": "tinyfish",
+      "path": "third_party/tinyfish"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-totem-vc",
+      "name": "totem-vc",
+      "path": "third_party/totem-vc"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tovel-ai",
+      "name": "tovel-ai",
+      "path": "third_party/tovel-ai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-typeform",
+      "name": "typeform",
+      "path": "third_party/typeform"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-usercall",
+      "name": "usercall",
+      "path": "third_party/usercall"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-veriacta",
+      "name": "veriacta",
+      "path": "third_party/veriacta"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-versatly",
+      "name": "versatly",
+      "path": "third_party/versatly"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-workable",
+      "name": "workable",
+      "path": "third_party/workable"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-zoho-crm",
+      "name": "zoho-crm",
+      "path": "third_party/zoho-crm"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-acquisity",
+      "name": "acquisity",
+      "path": "third_party/acquisity"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-agentline",
+      "name": "agentline",
+      "path": "third_party/agentline"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-agentmash",
+      "name": "agentmash",
+      "path": "third_party/agentmash"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-airtasker",
+      "name": "airtasker",
+      "path": "third_party/airtasker"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-compabase",
+      "name": "compabase",
+      "path": "third_party/compabase"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-contextqa",
+      "name": "contextqa",
+      "path": "third_party/contextqa"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-crewforce",
+      "name": "crewforce",
+      "path": "third_party/crewforce"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-cs2-pulse",
+      "name": "cs2-pulse",
+      "path": "third_party/cs2-pulse"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-eclincher",
+      "name": "eclincher",
+      "path": "third_party/eclincher"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-enterpret",
+      "name": "enterpret",
+      "path": "third_party/enterpret"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-expensify",
+      "name": "expensify",
+      "path": "third_party/expensify"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-fireflies",
+      "name": "fireflies",
+      "path": "third_party/fireflies"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-fiscal-ai",
+      "name": "fiscal-ai",
+      "path": "third_party/fiscal-ai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-glassnode",
+      "name": "glassnode",
+      "path": "third_party/glassnode"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-goodspace",
+      "name": "goodspace",
+      "path": "third_party/goodspace"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-grantdata",
+      "name": "grantdata",
+      "path": "third_party/grantdata"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-growpulse",
+      "name": "growpulse",
+      "path": "third_party/growpulse"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-helpdesky",
+      "name": "helpdesky",
+      "path": "third_party/helpdesky"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-highlevel",
+      "name": "highlevel",
+      "path": "third_party/highlevel"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-howbridge",
+      "name": "howbridge",
+      "path": "third_party/howbridge"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-instafill",
+      "name": "instafill",
+      "path": "third_party/instafill"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-jobflurry",
+      "name": "jobflurry",
+      "path": "third_party/jobflurry"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-kcalamari",
+      "name": "kcalamari",
+      "path": "third_party/kcalamari"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-labcanvas",
+      "name": "labcanvas",
+      "path": "third_party/labcanvas"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-lark-base",
+      "name": "lark-base",
+      "path": "third_party/lark-base"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-lawengine",
+      "name": "lawengine",
+      "path": "third_party/lawengine"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-leadpages",
+      "name": "leadpages",
+      "path": "third_party/leadpages"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-lifttrack",
+      "name": "lifttrack",
+      "path": "third_party/lifttrack"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-lightreel",
+      "name": "lightreel",
+      "path": "third_party/lightreel"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-listenbox",
+      "name": "listenbox",
+      "path": "third_party/listenbox"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-lufthaven",
+      "name": "lufthaven",
+      "path": "third_party/lufthaven"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mailchimp",
+      "name": "mailchimp",
+      "path": "third_party/mailchimp"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mailslurp",
+      "name": "mailslurp",
+      "path": "third_party/mailslurp"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mapsocket",
+      "name": "mapsocket",
+      "path": "third_party/mapsocket"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-meltwater",
+      "name": "meltwater",
+      "path": "third_party/meltwater"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-metricool",
+      "name": "metricool",
+      "path": "third_party/metricool"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-neetochat",
+      "name": "neetochat",
+      "path": "third_party/neetochat"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-neetodesk",
+      "name": "neetodesk",
+      "path": "third_party/neetodesk"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-neetoform",
+      "name": "neetoform",
+      "path": "third_party/neetoform"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-okrs-tool",
+      "name": "okrs-tool",
+      "path": "third_party/okrs-tool"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-oliveturn",
+      "name": "oliveturn",
+      "path": "third_party/oliveturn"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-onarrival",
+      "name": "onarrival",
+      "path": "third_party/onarrival"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-paperform",
+      "name": "paperform",
+      "path": "third_party/paperform"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-parcellab",
+      "name": "parcellab",
+      "path": "third_party/parcellab"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-pitchbook",
+      "name": "pitchbook",
+      "path": "third_party/pitchbook"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-planpadel",
+      "name": "planpadel",
+      "path": "third_party/planpadel"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-pudgy-pms",
+      "name": "pudgy-pms",
+      "path": "third_party/pudgy-pms"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-querybear",
+      "name": "querybear",
+      "path": "third_party/querybear"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-questrade",
+      "name": "questrade",
+      "path": "third_party/questrade"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-robinhood",
+      "name": "robinhood",
+      "path": "third_party/robinhood"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-shopfront",
+      "name": "shopfront",
+      "path": "third_party/shopfront"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-smartlead",
+      "name": "smartlead",
+      "path": "third_party/smartlead"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sp-global",
+      "name": "sp-global",
+      "path": "third_party/sp-global"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-templated",
+      "name": "templated",
+      "path": "third_party/templated"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-toneclone",
+      "name": "toneclone",
+      "path": "third_party/toneclone"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-trafficor",
+      "name": "trafficor",
+      "path": "third_party/trafficor"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-whatsable",
+      "name": "whatsable",
+      "path": "third_party/whatsable"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-zoho-desk",
+      "name": "zoho-desk",
+      "path": "third_party/zoho-desk"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-3gpp-scout",
+      "name": "3gpp-scout",
+      "path": "third_party/3gpp-scout"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-a-versus-b",
+      "name": "a-versus-b",
+      "path": "third_party/a-versus-b"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-asinrating",
+      "name": "asinrating",
+      "path": "third_party/asinrating"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-assemblyai",
+      "name": "assemblyai",
+      "path": "third_party/assemblyai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-brightturn",
+      "name": "brightturn",
+      "path": "third_party/brightturn"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-checkmyads",
+      "name": "checkmyads",
+      "path": "third_party/checkmyads"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-circleback",
+      "name": "circleback",
+      "path": "third_party/circleback"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-clickmassa",
+      "name": "clickmassa",
+      "path": "third_party/clickmassa"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-coinbeacon",
+      "name": "coinbeacon",
+      "path": "third_party/coinbeacon"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-connecteam",
+      "name": "connecteam",
+      "path": "third_party/connecteam"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-davinci-ai",
+      "name": "davinci-ai",
+      "path": "third_party/davinci-ai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-deliverect",
+      "name": "deliverect",
+      "path": "third_party/deliverect"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-depthcarve",
+      "name": "depthcarve",
+      "path": "third_party/depthcarve"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-excalidraw",
+      "name": "excalidraw",
+      "path": "third_party/excalidraw"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-fastexpert",
+      "name": "fastexpert",
+      "path": "third_party/fastexpert"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-finimpulse",
+      "name": "finimpulse",
+      "path": "third_party/finimpulse"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-fish-audio",
+      "name": "fish-audio",
+      "path": "third_party/fish-audio"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-fitmetrics",
+      "name": "fitmetrics",
+      "path": "third_party/fitmetrics"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-freshbooks",
+      "name": "freshbooks",
+      "path": "third_party/freshbooks"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-frightmaps",
+      "name": "frightmaps",
+      "path": "third_party/frightmaps"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-get-carvis",
+      "name": "get-carvis",
+      "path": "third_party/get-carvis"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-google-ads",
+      "name": "google-ads",
+      "path": "third_party/google-ads"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-green-room",
+      "name": "green-room",
+      "path": "third_party/green-room"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-greenhouse",
+      "name": "greenhouse",
+      "path": "third_party/greenhouse"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-hospitable",
+      "name": "hospitable",
+      "path": "third_party/hospitable"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-hotelprice",
+      "name": "hotelprice",
+      "path": "third_party/hotelprice"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-importyeti",
+      "name": "importyeti",
+      "path": "third_party/importyeti"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-insertchat",
+      "name": "insertchat",
+      "path": "third_party/insertchat"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-leanscaper",
+      "name": "leanscaper",
+      "path": "third_party/leanscaper"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-linqsender",
+      "name": "linqsender",
+      "path": "third_party/linqsender"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-magic-hour",
+      "name": "magic-hour",
+      "path": "third_party/magic-hour"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mailerlite",
+      "name": "mailerlite",
+      "path": "third_party/mailerlite"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-maxrewards",
+      "name": "maxrewards",
+      "path": "third_party/maxrewards"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-moneycoach",
+      "name": "moneycoach",
+      "path": "third_party/moneycoach"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mydomainer",
+      "name": "mydomainer",
+      "path": "third_party/mydomainer"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mytripdude",
+      "name": "mytripdude",
+      "path": "third_party/mytripdude"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-nene-media",
+      "name": "nene-media",
+      "path": "third_party/nene-media"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-opentracks",
+      "name": "opentracks",
+      "path": "third_party/opentracks"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-playwright",
+      "name": "playwright",
+      "path": "third_party/playwright"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-policyseed",
+      "name": "policyseed",
+      "path": "third_party/policyseed"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-polymarket",
+      "name": "polymarket",
+      "path": "third_party/polymarket"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-realorscam",
+      "name": "realorscam",
+      "path": "third_party/realorscam"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-salesforce",
+      "name": "salesforce",
+      "path": "third_party/salesforce"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sandbox-co",
+      "name": "sandbox-co",
+      "path": "third_party/sandbox-co"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-scalepilot",
+      "name": "scalepilot",
+      "path": "third_party/scalepilot"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-servicenow",
+      "name": "servicenow",
+      "path": "third_party/servicenow"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sharepoint",
+      "name": "sharepoint",
+      "path": "third_party/sharepoint"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-shiftbrook",
+      "name": "shiftbrook",
+      "path": "third_party/shiftbrook"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-similarweb",
+      "name": "similarweb",
+      "path": "third_party/similarweb"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-simpledock",
+      "name": "simpledock",
+      "path": "third_party/simpledock"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-smartsheet",
+      "name": "smartsheet",
+      "path": "third_party/smartsheet"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-spiderlook",
+      "name": "spiderlook",
+      "path": "third_party/spiderlook"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-stealthcrx",
+      "name": "stealthcrx",
+      "path": "third_party/stealthcrx"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-stocktwits",
+      "name": "stocktwits",
+      "path": "third_party/stocktwits"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-takeprofit",
+      "name": "takeprofit",
+      "path": "third_party/takeprofit"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-the-engine",
+      "name": "the-engine",
+      "path": "third_party/the-engine"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tradechain",
+      "name": "tradechain",
+      "path": "third_party/tradechain"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-trellodial",
+      "name": "trellodial",
+      "path": "third_party/trellodial"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-windsor-ai",
+      "name": "windsor-ai",
+      "path": "third_party/windsor-ai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-zoho-books",
+      "name": "zoho-books",
+      "path": "third_party/zoho-books"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-affogato-ai",
+      "name": "affogato-ai",
+      "path": "third_party/affogato-ai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-amplemarket",
+      "name": "amplemarket",
+      "path": "third_party/amplemarket"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-artisthub24",
+      "name": "artisthub24",
+      "path": "third_party/artisthub24"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-assignpoint",
+      "name": "assignpoint",
+      "path": "third_party/assignpoint"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-beagle-401k",
+      "name": "beagle-401k",
+      "path": "third_party/beagle-401k"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-bigcommerce",
+      "name": "bigcommerce",
+      "path": "third_party/bigcommerce"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-customer-io",
+      "name": "customer-io",
+      "path": "third_party/customer-io"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-customergpt",
+      "name": "customergpt",
+      "path": "third_party/customergpt"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-dealmachine",
+      "name": "dealmachine",
+      "path": "third_party/dealmachine"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-ditty-cards",
+      "name": "ditty-cards",
+      "path": "third_party/ditty-cards"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-eight-sleep",
+      "name": "eight-sleep",
+      "path": "third_party/eight-sleep"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-exhibitview",
+      "name": "exhibitview",
+      "path": "third_party/exhibitview"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-fun-factory",
+      "name": "fun-factory",
+      "path": "third_party/fun-factory"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-ganttmaster",
+      "name": "ganttmaster",
+      "path": "third_party/ganttmaster"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-generaldash",
+      "name": "generaldash",
+      "path": "third_party/generaldash"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-gestaoclick",
+      "name": "gestaoclick",
+      "path": "third_party/gestaoclick"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-impulso-pro",
+      "name": "impulso-pro",
+      "path": "third_party/impulso-pro"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-leadspicker",
+      "name": "leadspicker",
+      "path": "third_party/leadspicker"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mindmention",
+      "name": "mindmention",
+      "path": "third_party/mindmention"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-neetorecord",
+      "name": "neetorecord",
+      "path": "third_party/neetorecord"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-orion-sleep",
+      "name": "orion-sleep",
+      "path": "third_party/orion-sleep"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-parrotnotes",
+      "name": "parrotnotes",
+      "path": "third_party/parrotnotes"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-perfectweek",
+      "name": "perfectweek",
+      "path": "third_party/perfectweek"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-posthog-mcp",
+      "name": "posthog-mcp",
+      "path": "third_party/posthog-mcp"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-proofsource",
+      "name": "proofsource",
+      "path": "third_party/proofsource"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-quillshield",
+      "name": "quillshield",
+      "path": "third_party/quillshield"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-rocketreach",
+      "name": "rocketreach",
+      "path": "third_party/rocketreach"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-secondinbox",
+      "name": "secondinbox",
+      "path": "third_party/secondinbox"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-shortsintel",
+      "name": "shortsintel",
+      "path": "third_party/shortsintel"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sit-connect",
+      "name": "sit-connect",
+      "path": "third_party/sit-connect"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sitewarming",
+      "name": "sitewarming",
+      "path": "third_party/sitewarming"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-spellingjoy",
+      "name": "spellingjoy",
+      "path": "third_party/spellingjoy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-squarespace",
+      "name": "squarespace",
+      "path": "third_party/squarespace"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-surrounders",
+      "name": "surrounders",
+      "path": "third_party/surrounders"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tradepick4u",
+      "name": "tradepick4u",
+      "path": "third_party/tradepick4u"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-traveldeals",
+      "name": "traveldeals",
+      "path": "third_party/traveldeals"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-trendwidget",
+      "name": "trendwidget",
+      "path": "third_party/trendwidget"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-twelve-data",
+      "name": "twelve-data",
+      "path": "third_party/twelve-data"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-voyage-labs",
+      "name": "voyage-labs",
+      "path": "third_party/voyage-labs"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-weddingkart",
+      "name": "weddingkart",
+      "path": "third_party/weddingkart"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-wonder-film",
+      "name": "wonder-film",
+      "path": "third_party/wonder-film"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-alfredcamera",
+      "name": "alfredcamera",
+      "path": "third_party/alfredcamera"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-brain-memory",
+      "name": "brain-memory",
+      "path": "third_party/brain-memory"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-carat-hunter",
+      "name": "carat-hunter",
+      "path": "third_party/carat-hunter"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-contentgrove",
+      "name": "contentgrove",
+      "path": "third_party/contentgrove"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-contentscout",
+      "name": "contentscout",
+      "path": "third_party/contentscout"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-easyregistry",
+      "name": "easyregistry",
+      "path": "third_party/easyregistry"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-grocerypulse",
+      "name": "grocerypulse",
+      "path": "third_party/grocerypulse"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-my-nexttrain",
+      "name": "my-nexttrain",
+      "path": "third_party/my-nexttrain"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-neetoinvoice",
+      "name": "neetoinvoice",
+      "path": "third_party/neetoinvoice"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-open-academy",
+      "name": "open-academy",
+      "path": "third_party/open-academy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-oslo-explore",
+      "name": "oslo-explore",
+      "path": "third_party/oslo-explore"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-productboard",
+      "name": "productboard",
+      "path": "third_party/productboard"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-raspberry-ai",
+      "name": "raspberry-ai",
+      "path": "third_party/raspberry-ai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-receiptor-ai",
+      "name": "receiptor-ai",
+      "path": "third_party/receiptor-ai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-reelsbuilder",
+      "name": "reelsbuilder",
+      "path": "third_party/reelsbuilder"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sakura-seats",
+      "name": "sakura-seats",
+      "path": "third_party/sakura-seats"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-signal-house",
+      "name": "signal-house",
+      "path": "third_party/signal-house"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-smb-listings",
+      "name": "smb-listings",
+      "path": "third_party/smb-listings"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-suncani-hvar",
+      "name": "suncani-hvar",
+      "path": "third_party/suncani-hvar"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-teledirectmd",
+      "name": "teledirectmd",
+      "path": "third_party/teledirectmd"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-teleion-labs",
+      "name": "teleion-labs",
+      "path": "third_party/teleion-labs"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-the-drive-ai",
+      "name": "the-drive-ai",
+      "path": "third_party/the-drive-ai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-uber-courier",
+      "name": "uber-courier",
+      "path": "third_party/uber-courier"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-y-combinator",
+      "name": "y-combinator",
+      "path": "third_party/y-combinator"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-auction-scout",
+      "name": "auction-scout",
+      "path": "third_party/auction-scout"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-creative-claw",
+      "name": "creative-claw",
+      "path": "third_party/creative-claw"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-etoro-trading",
+      "name": "etoro-trading",
+      "path": "third_party/etoro-trading"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-friday-studio",
+      "name": "friday-studio",
+      "path": "third_party/friday-studio"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-hardly-vacant",
+      "name": "hardly-vacant",
+      "path": "third_party/hardly-vacant"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-helpcenter-io",
+      "name": "helpcenter-io",
+      "path": "third_party/helpcenter-io"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-leadconnector",
+      "name": "leadconnector",
+      "path": "third_party/leadconnector"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-realanalytica",
+      "name": "realanalytica",
+      "path": "third_party/realanalytica"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-section-store",
+      "name": "section-store",
+      "path": "third_party/section-store"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-shopify-store",
+      "name": "shopify-store",
+      "path": "third_party/shopify-store"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-vitalsentinel",
+      "name": "vitalsentinel",
+      "path": "third_party/vitalsentinel"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-adrenalinelist",
+      "name": "adrenalinelist",
+      "path": "third_party/adrenalinelist"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-biking-network",
+      "name": "biking-network",
+      "path": "third_party/biking-network"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-career-adapter",
+      "name": "career-adapter",
+      "path": "third_party/career-adapter"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-crimson-health",
+      "name": "crimson-health",
+      "path": "third_party/crimson-health"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-employment-fyi",
+      "name": "employment-fyi",
+      "path": "third_party/employment-fyi"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-faceless-video",
+      "name": "faceless-video",
+      "path": "third_party/faceless-video"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-facturadirecta",
+      "name": "facturadirecta",
+      "path": "third_party/facturadirecta"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-luxury-escapes",
+      "name": "luxury-escapes",
+      "path": "third_party/luxury-escapes"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-molecular-pour",
+      "name": "molecular-pour",
+      "path": "third_party/molecular-pour"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-primed-systems",
+      "name": "primed-systems",
+      "path": "third_party/primed-systems"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-process-street",
+      "name": "process-street",
+      "path": "third_party/process-street"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-quantum-metric",
+      "name": "quantum-metric",
+      "path": "third_party/quantum-metric"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-stack-overflow",
+      "name": "stack-overflow",
+      "path": "third_party/stack-overflow"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-while-you-talk",
+      "name": "while-you-talk",
+      "path": "third_party/while-you-talk"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-cheapestinindia",
+      "name": "cheapestinindia",
+      "path": "third_party/cheapestinindia"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-estatereimagine",
+      "name": "estatereimagine",
+      "path": "third_party/estatereimagine"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-find-your-great",
+      "name": "find-your-great",
+      "path": "third_party/find-your-great"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-fire-your-coach",
+      "name": "fire-your-coach",
+      "path": "third_party/fire-your-coach"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-google-calendar",
+      "name": "google-calendar",
+      "path": "third_party/google-calendar"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-premierecopilot",
+      "name": "premierecopilot",
+      "path": "third_party/premierecopilot"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-the-logging-app",
+      "name": "the-logging-app",
+      "path": "third_party/the-logging-app"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-trabajos-online",
+      "name": "trabajos-online",
+      "path": "third_party/trabajos-online"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-business-central",
+      "name": "business-central",
+      "path": "third_party/business-central"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-databricks-genie",
+      "name": "databricks-genie",
+      "path": "third_party/databricks-genie"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-google-analytics",
+      "name": "google-analytics",
+      "path": "third_party/google-analytics"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-installments-com",
+      "name": "installments-com",
+      "path": "third_party/installments-com"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-outlook-calendar",
+      "name": "outlook-calendar",
+      "path": "third_party/outlook-calendar"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-plumbers-with-ai",
+      "name": "plumbers-with-ai",
+      "path": "third_party/plumbers-with-ai"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-releve-de-compte",
+      "name": "releve-de-compte",
+      "path": "third_party/releve-de-compte"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-ringcentral-chat",
+      "name": "ringcentral-chat",
+      "path": "third_party/ringcentral-chat"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sap-s4hana-cloud",
+      "name": "sap-s4hana-cloud",
+      "path": "third_party/sap-s4hana-cloud"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-scalable-capital",
+      "name": "scalable-capital",
+      "path": "third_party/scalable-capital"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-agile-growth-labs",
+      "name": "agile-growth-labs",
+      "path": "third_party/agile-growth-labs"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-bots-incorporated",
+      "name": "bots-incorporated",
+      "path": "third_party/bots-incorporated"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-heritage-passport",
+      "name": "heritage-passport",
+      "path": "third_party/heritage-passport"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-net-zero-insights",
+      "name": "net-zero-insights",
+      "path": "third_party/net-zero-insights"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-quickbooks-online",
+      "name": "quickbooks-online",
+      "path": "third_party/quickbooks-online"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-ringcentral-phone",
+      "name": "ringcentral-phone",
+      "path": "third_party/ringcentral-phone"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sally-by-norscout",
+      "name": "sally-by-norscout",
+      "path": "third_party/sally-by-norscout"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-whatsapp-business",
+      "name": "whatsapp-business",
+      "path": "third_party/whatsapp-business"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-dynamics-365-sales",
+      "name": "dynamics-365-sales",
+      "path": "third_party/dynamics-365-sales"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-platform-executive",
+      "name": "platform-executive",
+      "path": "third_party/platform-executive"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sitework-by-sourcy",
+      "name": "sitework-by-sourcy",
+      "path": "third_party/sitework-by-sourcy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-artificial-analysis",
+      "name": "artificial-analysis",
+      "path": "third_party/artificial-analysis"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-blueprint-by-sourcy",
+      "name": "blueprint-by-sourcy",
+      "path": "third_party/blueprint-by-sourcy"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-interactive-brokers",
+      "name": "interactive-brokers",
+      "path": "third_party/interactive-brokers"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-sabre-developer-hub",
+      "name": "sabre-developer-hub",
+      "path": "third_party/sabre-developer-hub"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-tiktok-for-business",
+      "name": "tiktok-for-business",
+      "path": "third_party/tiktok-for-business"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-capital-one-shopping",
+      "name": "capital-one-shopping",
+      "path": "third_party/capital-one-shopping"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-desert-luxury-estates",
+      "name": "desert-luxury-estates",
+      "path": "third_party/desert-luxury-estates"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-fair-value-calculator",
+      "name": "fair-value-calculator",
+      "path": "third_party/fair-value-calculator"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-google-cloud-bigquery",
+      "name": "google-cloud-bigquery",
+      "path": "third_party/google-cloud-bigquery"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-google-search-console",
+      "name": "google-search-console",
+      "path": "third_party/google-search-console"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-mini-course-generator",
+      "name": "mini-course-generator",
+      "path": "third_party/mini-course-generator"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-stratosphere-diagrams",
+      "name": "stratosphere-diagrams",
+      "path": "third_party/stratosphere-diagrams"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-katana-cloud-inventory",
+      "name": "katana-cloud-inventory",
+      "path": "third_party/katana-cloud-inventory"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-everything-marketplaces",
+      "name": "everything-marketplaces",
+      "path": "third_party/everything-marketplaces"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-oracle-fusion-cloud-erp",
+      "name": "oracle-fusion-cloud-erp",
+      "path": "third_party/oracle-fusion-cloud-erp"
+    },
+    {
+      "id": "cursor-plugins-package-third-party-quickbooks-desktop-via-conductor",
+      "name": "quickbooks-desktop-via-conductor",
+      "path": "third_party/quickbooks-desktop-via-conductor"
     }
   ],
   "failures": [
@@ -230,6 +3195,18 @@
     },
     {
       "repo": "bear2u/my-skills/skills/meta-prompt-generator",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "cursor/plugins/agent-compatibility/skills/check-agent-compatibility",
+      "message": "Nested mappings are not allowed in compact mappings at line 2, column 14:\n\ndescription: Run the full repository compatibility pass: scanner score, startup…\n             ^\n"
+    },
+    {
+      "repo": "cursor/plugins/third_party/x-money/skills/x-money-guide",
+      "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
+    },
+    {
+      "repo": "cursor/plugins/third_party/x/skills/x-api-mcp-guide",
       "message": "SKILL.md name must be a single segment of letters, numbers, dot, dash, or underscore"
     }
   ]
