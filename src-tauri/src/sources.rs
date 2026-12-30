@@ -3,7 +3,7 @@ use crate::error::{AppError, AppResult};
 use crate::path_safety::is_safe_relative_path;
 use crate::progress::InstallProgress;
 use crate::registry::registry_source_cache_dir;
-use crate::registry_manifest::{verify_file_manifest, verify_skill_dir};
+use crate::registry_manifest::{hash_file_set, verify_file_manifest, verify_skill_dir};
 use crate::types::{AcquireAttempt, RegistryEntry};
 use crate::util::random_suffix;
 use futures_util::future::join_all;
@@ -330,7 +330,7 @@ async fn only_repo_root(dir: &Path) -> PathBuf {
     }
 }
 
-async fn materialize_package(
+pub(crate) async fn materialize_package(
     archive: &str,
     temp: &Path,
     entry: &RegistryEntry,
@@ -368,8 +368,16 @@ async fn materialize_package(
     }
     progress.ensure_active()?;
     progress.emit("verify", serde_json::json!({ "transport": "archive" }));
-    verify_file_manifest(&stage.to_string_lossy(), &entry.files).await?;
-    Ok(stage.to_string_lossy().to_string())
+    let stage_dir = stage.to_string_lossy().to_string();
+    verify_file_manifest(&stage_dir, &entry.files).await?;
+    let actual_hash = hash_file_set(&stage_dir, &entry.files).await?;
+    if actual_hash != entry.hash {
+        return Err(AppError::invalid_skill(format!(
+            "registry hash mismatch: expected {}, got {actual_hash}",
+            entry.hash
+        )));
+    }
+    Ok(stage_dir)
 }
 
 async fn archive_transport_fetch(

@@ -13,8 +13,14 @@ import {
   extractSkillFromArchive,
   githubArchiveUrl,
 } from '../archive.js';
-import { verifyFileManifest, verifySkillDir } from '../registry-manifest.js';
-import type { AcquireContext, Transport } from './types.js';
+import { SkillpackError } from '../errors.js';
+import {
+  hashFileSet,
+  verifyFileManifest,
+  verifySkillDir,
+} from '../registry-manifest.js';
+import type { RegistryEntry } from '../types.js';
+import type { Transport } from './types.js';
 
 export interface ArchiveOptions {
   firstByteMs?: number;
@@ -99,12 +105,11 @@ async function onlyRepoRoot(dir: string): Promise<string> {
   return dirs.length === 1 ? join(dir, dirs[0].name) : dir;
 }
 
-async function materializePackage(
+export async function materializePackage(
   archive: string,
   temp: string,
-  ctx: AcquireContext,
+  entry: RegistryEntry,
 ): Promise<string> {
-  const { entry } = ctx;
   if (entry.files.length === 0) {
     const skillDir = await extractSkillFromArchive(
       archive,
@@ -127,6 +132,13 @@ async function materializePackage(
     await copyFile(from, to);
   }
   await verifyFileManifest(stage, entry.files);
+  const actualHash = await hashFileSet(stage, entry.files);
+  if (actualHash !== entry.hash) {
+    throw new SkillpackError(
+      `registry hash mismatch: expected ${entry.hash}, got ${actualHash}`,
+      'INVALID_SKILL',
+    );
+  }
   return stage;
 }
 
@@ -155,7 +167,7 @@ export function createArchiveTransport(
           resolved,
           fetchImpl,
         );
-        const skillDir = await materializePackage(archive, temp, ctx);
+        const skillDir = await materializePackage(archive, temp, ctx.entry);
         await rm(ctx.cacheDir, { recursive: true, force: true });
         await mkdir(dirname(ctx.cacheDir), { recursive: true });
         await rename(skillDir, ctx.cacheDir);

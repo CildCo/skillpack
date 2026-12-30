@@ -1,13 +1,12 @@
-use crate::archive::{
-    download_archive, extract_skill_from_archive, github_archive_url, DownloadOptions,
-};
+use crate::archive::{download_archive, github_archive_url, DownloadOptions};
 use crate::content::{check_content, requires_content_confirmation, ScanOptions};
 use crate::error::{AppError, AppResult};
 use crate::fs_utils::hash_skill_dir;
 use crate::install::{add_skill, InstallOptions};
 use crate::progress::InstallProgress;
 use crate::registry::registry_source_cache_dir;
-use crate::sources::acquire_skill;
+use crate::registry_manifest::verify_file_manifest;
+use crate::sources::{acquire_skill, materialize_package};
 use crate::types::{
     ContentProfile, InstallResult, LockSource, RegistryEntry, RegistryInstallResult,
     RegistryInstalledSkillContent, RegistrySkill,
@@ -46,12 +45,16 @@ pub(crate) async fn prepare_source(
     progress.ensure_active()?;
     let cache_dir = registry_source_cache_dir(home, &entry.hash);
     let cache_path = Path::new(&cache_dir);
-    if path_exists(&cache_path.join("SKILL.md")).await {
-        if let Ok(hash) = hash_skill_dir(&cache_dir).await {
-            if hash == entry.hash {
-                return Ok(cache_dir);
-            }
-        }
+    let cache_valid = if entry.files.is_empty() {
+        path_exists(&cache_path.join("SKILL.md")).await
+            && hash_skill_dir(&cache_dir).await.ok().as_deref() == Some(entry.hash.as_str())
+    } else {
+        verify_file_manifest(&cache_dir, &entry.files).await.is_ok()
+    };
+    if cache_valid {
+        return Ok(cache_dir);
+    }
+    if path_exists(cache_path).await {
         let _ = fs::remove_dir_all(cache_path).await;
     }
     let cache_root = Path::new(home).join(".skillpack").join("cache");
@@ -82,29 +85,38 @@ pub(crate) async fn prepare_source(
             }
         };
         progress.ensure_active()?;
-        progress.emit("extract", serde_json::json!({ "transport": "archive" }));
-        let skill_dir =
-            extract_skill_from_archive(&archive, &temp.to_string_lossy(), &entry.source.path)
-                .await?;
+        let materialized = materialize_package(&archive, &temp, entry, progress).await?;
         progress.ensure_active()?;
-        progress.emit("verify", serde_json::json!({ "transport": "archive" }));
-        let actual_hash = hash_skill_dir(&skill_dir).await?;
-        if actual_hash != entry.hash {
-            return Err(AppError::invalid_skill(format!(
-                "registry hash mismatch: expected {}, got {actual_hash}",
-                entry.hash
-            )));
-        }
         let _ = fs::remove_dir_all(cache_path).await;
         if let Some(parent) = cache_path.parent() {
             fs::create_dir_all(parent).await?;
         }
-        fs::rename(&skill_dir, cache_path).await?;
+        fs::rename(&materialized, cache_path).await?;
         Ok(cache_dir.clone())
     }
     .await;
     let _ = fs::remove_dir_all(&temp).await;
     result
+}
+
+pub(crate) fn missing_skill_message(entry: &RegistryEntry, skill: &RegistrySkill) -> String {
+    let relative = relative_to_package(&skill.path, &entry.source.path);
+    format!(
+        "skill \"{}\" is missing from package \"{}\" (expected \"{}\"); refresh the registry index and try again",
+        skill.name, entry.name, relative
+    )
+}
+
+pub(crate) async fn ensure_skill_dir(
+    entry: &RegistryEntry,
+    skill: &RegistrySkill,
+    skill_dir: &str,
+) -> AppResult<()> {
+    if path_exists(Path::new(skill_dir)).await {
+        Ok(())
+    } else {
+        Err(AppError::invalid_skill(missing_skill_message(entry, skill)))
+    }
 }
 
 fn selected_skills(
@@ -243,6 +255,7 @@ pub async fn install_from_registry(
         } else {
             source_dir.clone()
         };
+        ensure_skill_dir(entry, skill, &skill_dir).await?;
         let content = check_content(
             &skill_dir,
             &ScanOptions {

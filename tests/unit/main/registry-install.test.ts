@@ -11,7 +11,10 @@ import * as tar from 'tar';
 import { describe, expect, it } from 'vitest';
 import { hashSkillDir } from '../../../src/core/fs-utils.js';
 import { registrySourceCacheDir } from '../../../src/core/registry.js';
-import { buildFileManifest } from '../../../src/core/registry-manifest.js';
+import {
+  buildFileManifest,
+  hashFileSet,
+} from '../../../src/core/registry-manifest.js';
 import type { RegistryEntry } from '../../../src/core/types.js';
 import { installFromRegistry } from '../../../src/main/registry-install.js';
 import { makeTempHome } from '../../helpers/temp-home.js';
@@ -276,6 +279,160 @@ describe('installFromRegistry transport ladder', () => {
 });
 
 describe('package installs', () => {
+  it('installs a package from a local archive with non-standard skill folders', async () => {
+    const home = makeTempHome();
+    const fixture = mkdtempSync(join(process.cwd(), 'tmp', 'pkg-archive-'));
+    const packageDir = join(fixture, 'repo-abc', 'plugins', 'pstack');
+    const skillDir = join(
+      packageDir,
+      'automations',
+      'benny',
+      'skills',
+      'reproduce',
+    );
+    mkdirSync(join(packageDir, '.cursor-plugin'), { recursive: true });
+    writeFileSync(
+      join(packageDir, '.cursor-plugin', 'plugin.json'),
+      JSON.stringify({ name: 'pstack', license: 'MIT' }),
+    );
+    mkdirSync(join(skillDir, 'scripts'), { recursive: true });
+    writeFileSync(
+      join(skillDir, 'SKILL.md'),
+      '---\nname: reproduce\ndescription: demo\n---\n# Reproduce\n',
+    );
+    writeFileSync(join(skillDir, 'scripts', 'run.sh'), 'echo run');
+    const files = await buildFileManifest(packageDir);
+    const entry: RegistryEntry = {
+      id: 'cursor-pstack-package-root',
+      name: 'pstack',
+      description: 'demo package',
+      source: {
+        repo: 'example/pstack',
+        path: 'plugins/pstack',
+        ref: 'main',
+        commit: 'a'.repeat(40),
+        url: 'https://github.com/example/pstack',
+        archiveUrl: `https://codeload.github.com/example/pstack/tar.gz/${'a'.repeat(40)}`,
+      },
+      license: 'MIT',
+      stars: 0,
+      lastCommit: '',
+      categories: [],
+      compatibility: { claude: { support: 'native', tested: true } },
+      hash: await hashFileSet(packageDir, files),
+      readmeExcerpt: '',
+      tier: 'verified',
+      kind: 'package',
+      hosts: ['claude'],
+      files,
+      skills: [
+        {
+          id: 'reproduce',
+          name: 'reproduce',
+          description: 'demo',
+          path: 'plugins/pstack/automations/benny/skills/reproduce',
+          hash: await hashSkillDir(skillDir),
+          files: await buildFileManifest(skillDir),
+        },
+      ],
+    };
+    const archivePath = join(fixture, 'repo.tar.gz');
+    await tar.c({ gzip: true, file: archivePath, cwd: fixture }, ['repo-abc']);
+    const result = await installFromRegistry({
+      home,
+      entry,
+      targetIds: ['claude'],
+      archivePath,
+    });
+    expect(result.results.every((item) => item.ok)).toBe(true);
+    expect(
+      readFileSync(
+        join(home, '.claude', 'skills', 'reproduce', 'SKILL.md'),
+        'utf8',
+      ),
+    ).toContain('# Reproduce');
+    expect(
+      readFileSync(
+        join(home, '.claude', 'skills', 'reproduce', 'scripts', 'run.sh'),
+        'utf8',
+      ),
+    ).toBe('echo run');
+  });
+
+  it('reports a missing skill with its name and relative path', async () => {
+    const home = makeTempHome();
+    const fixture = mkdtempSync(join(process.cwd(), 'tmp', 'pkg-missing-'));
+    const packageDir = join(fixture, 'repo-abc', 'plugins', 'pstack');
+    mkdirSync(join(packageDir, '.cursor-plugin'), { recursive: true });
+    const manifestContent = JSON.stringify({ name: 'pstack', license: 'MIT' });
+    writeFileSync(
+      join(packageDir, '.cursor-plugin', 'plugin.json'),
+      manifestContent,
+    );
+    const files = await buildFileManifest(packageDir);
+    const entry: RegistryEntry = {
+      id: 'cursor-pstack-package-root',
+      name: 'pstack',
+      description: 'demo package',
+      source: {
+        repo: 'example/pstack',
+        path: 'plugins/pstack',
+        ref: 'main',
+        commit: 'a'.repeat(40),
+        url: 'https://github.com/example/pstack',
+        archiveUrl: `https://codeload.github.com/example/pstack/tar.gz/${'a'.repeat(40)}`,
+      },
+      license: 'MIT',
+      stars: 0,
+      lastCommit: '',
+      categories: [],
+      compatibility: { claude: { support: 'native', tested: true } },
+      hash: await hashFileSet(packageDir, files),
+      readmeExcerpt: '',
+      tier: 'verified',
+      kind: 'package',
+      hosts: ['claude'],
+      files,
+      skills: [
+        {
+          id: 'missing',
+          name: 'missing-skill',
+          description: 'demo',
+          path: 'plugins/pstack/automations/benny/skills/missing',
+          hash: 'b'.repeat(64),
+          files: [
+            {
+              path: 'SKILL.md',
+              size: 21,
+              sha256: 'c'.repeat(64),
+            },
+          ],
+        },
+      ],
+    };
+    const archivePath = join(fixture, 'repo.tar.gz');
+    await tar.c({ gzip: true, file: archivePath, cwd: fixture }, ['repo-abc']);
+    await expect(
+      installFromRegistry({
+        home,
+        entry,
+        targetIds: ['claude'],
+        archivePath,
+      }),
+    ).rejects.toMatchObject({
+      code: 'INVALID_SKILL',
+      message: expect.stringContaining('missing-skill'),
+    });
+    await expect(
+      installFromRegistry({
+        home,
+        entry,
+        targetIds: ['claude'],
+        archivePath,
+      }),
+    ).rejects.toThrow(/automations\/benny\/skills\/missing/);
+  });
+
   it('installs only the selected skills from a package', async () => {
     const home = makeTempHome();
     const pkg = mkdtempSync(join(process.cwd(), 'tmp', 'pkg-install-'));

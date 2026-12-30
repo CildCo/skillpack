@@ -93,6 +93,14 @@ fn make_skill(home: &TestHome, name: &str) -> String {
     dir
 }
 
+fn registry_file_json(path: &str, content: &[u8]) -> serde_json::Value {
+    json!({
+        "path": path,
+        "size": content.len(),
+        "sha256": skillpack_lib::fs_utils::hash_bytes(content),
+    })
+}
+
 fn github_source(_name: &str, registry_id: &str, path: &str) -> LockSource {
     LockSource::Github {
         repo: "o/r".to_string(),
@@ -1390,6 +1398,9 @@ async fn components_plan_copy_and_hooks_roundtrip() {
 }
 
 fn build_tar_gz(path: &str, entries: &[(&str, &[u8])]) {
+    if let Some(parent) = Path::new(path).parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
     let file = fs::File::create(path).unwrap();
     let encoder = GzEncoder::new(file, Compression::default());
     let mut builder = tar::Builder::new(encoder);
@@ -1491,6 +1502,370 @@ async fn archive_and_registry_install() {
     )
     .await;
     assert!(bad_hash.is_err());
+}
+
+#[tokio::test]
+async fn package_install_from_local_archive_materializes_manifest_files() {
+    let home = TestHome::new();
+    let manifest: &[u8] = br#"{"name":"pstack","license":"MIT"}"#;
+    let skill_md: &[u8] =
+        b"---\nname: reproduce\ndescription: reproduce issues\n---\n# Reproduce\n";
+    let script: &[u8] = b"echo reproduce";
+    let readme: &[u8] = b"readme";
+    let package_dir = home.join(&["fixture", "pstack-package"]);
+    write_file(
+        &format!("{package_dir}/.cursor-plugin/plugin.json"),
+        std::str::from_utf8(manifest).unwrap(),
+    );
+    write_file(
+        &format!("{package_dir}/automations/benny/skills/reproduce/SKILL.md"),
+        std::str::from_utf8(skill_md).unwrap(),
+    );
+    write_file(
+        &format!("{package_dir}/automations/benny/skills/reproduce/scripts/run.sh"),
+        std::str::from_utf8(script).unwrap(),
+    );
+    write_file(
+        &format!("{package_dir}/README.md"),
+        std::str::from_utf8(readme).unwrap(),
+    );
+    let files = build_file_manifest(&package_dir).await.unwrap();
+    let hash = skillpack_lib::registry_manifest::hash_file_set(&package_dir, &files)
+        .await
+        .unwrap();
+    let skill_dir = format!("{package_dir}/automations/benny/skills/reproduce");
+    let skill_hash = hash_skill_dir(&skill_dir).await.unwrap();
+    let skill_files = build_file_manifest(&skill_dir).await.unwrap();
+    let archive = home.join(&["fixture", "pstack-package.tar.gz"]);
+    build_tar_gz(
+        &archive,
+        &[
+            (
+                "repo-abc/plugins/pstack/.cursor-plugin/plugin.json",
+                manifest,
+            ),
+            (
+                "repo-abc/plugins/pstack/automations/benny/skills/reproduce/SKILL.md",
+                skill_md,
+            ),
+            (
+                "repo-abc/plugins/pstack/automations/benny/skills/reproduce/scripts/run.sh",
+                script,
+            ),
+            ("repo-abc/plugins/pstack/README.md", readme),
+        ],
+    );
+    let entry: RegistryEntry = serde_json::from_value(json!({
+        "id": "cursor-pstack-package-root",
+        "name": "pstack",
+        "description": "pstack",
+        "source": {
+            "repo": "example/pstack",
+            "path": "plugins/pstack",
+            "ref": "main",
+            "commit": "a".repeat(40),
+            "url": "https://github.com/example/pstack",
+            "archiveUrl": format!("https://codeload.github.com/example/pstack/tar.gz/{}", "a".repeat(40)),
+        },
+        "license": "MIT",
+        "stars": 1,
+        "lastCommit": "2026-12-10T00:00:00Z",
+        "categories": [],
+        "compatibility": { "claude": { "support": "native", "tested": true } },
+        "hash": hash,
+        "readmeExcerpt": "",
+        "tier": "verified",
+        "kind": "package",
+        "hosts": ["claude"],
+        "files": files,
+        "skills": [{
+            "id": "reproduce",
+            "name": "reproduce",
+            "description": "reproduce issues",
+            "path": "plugins/pstack/automations/benny/skills/reproduce",
+            "hash": skill_hash,
+            "files": skill_files,
+        }],
+    }))
+    .unwrap();
+
+    let result = install_from_registry(
+        &entry,
+        RegistryInstallOptions {
+            home: home.str(),
+            target_ids: vec!["claude".into()],
+            archive_path: Some(archive),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        result.results.iter().all(|item| item.ok),
+        "{:?}",
+        result.results
+    );
+    let installed = home.join(&[".claude", "skills", "reproduce"]);
+    assert!(fs::read_to_string(format!("{installed}/SKILL.md"))
+        .unwrap()
+        .contains("# Reproduce"));
+    assert_eq!(
+        fs::read_to_string(format!("{installed}/scripts/run.sh")).unwrap(),
+        "echo reproduce"
+    );
+    let cache = home.join(&[".skillpack", "cache", "sources", &hash]);
+    assert!(Path::new(&cache)
+        .join("automations/benny/skills/reproduce/SKILL.md")
+        .is_file());
+}
+
+#[tokio::test]
+async fn package_install_reports_missing_skill_with_name_and_path() {
+    let home = TestHome::new();
+    let manifest: &[u8] = br#"{"name":"pstack","license":"MIT"}"#;
+    let archive = home.join(&["fixture", "pstack-missing.tar.gz"]);
+    build_tar_gz(
+        &archive,
+        &[(
+            "repo-abc/plugins/pstack/.cursor-plugin/plugin.json",
+            manifest,
+        )],
+    );
+    let missing_relative = "automations/benny/skills/missing";
+    let package_dir = home.join(&["fixture", "pstack-missing"]);
+    write_file(
+        &format!("{package_dir}/.cursor-plugin/plugin.json"),
+        std::str::from_utf8(manifest).unwrap(),
+    );
+    let files = build_file_manifest(&package_dir).await.unwrap();
+    let hash = skillpack_lib::registry_manifest::hash_file_set(&package_dir, &files)
+        .await
+        .unwrap();
+    let entry: RegistryEntry = serde_json::from_value(json!({
+        "id": "cursor-pstack-package-root",
+        "name": "pstack",
+        "description": "pstack",
+        "source": {
+            "repo": "example/pstack",
+            "path": "plugins/pstack",
+            "ref": "main",
+            "commit": "a".repeat(40),
+            "url": "https://github.com/example/pstack",
+            "archiveUrl": format!("https://codeload.github.com/example/pstack/tar.gz/{}", "a".repeat(40)),
+        },
+        "license": "MIT",
+        "stars": 1,
+        "lastCommit": "2026-12-10T00:00:00Z",
+        "categories": [],
+        "compatibility": { "claude": { "support": "native", "tested": true } },
+        "hash": hash,
+        "readmeExcerpt": "",
+        "tier": "verified",
+        "kind": "package",
+        "hosts": ["claude"],
+        "files": files,
+        "skills": [{
+            "id": "missing",
+            "name": "missing-skill",
+            "description": "missing skill",
+            "path": format!("plugins/pstack/{missing_relative}"),
+            "hash": "d".repeat(64),
+            "files": [registry_file_json("SKILL.md", b"---\nname: missing-skill\n---\n")],
+        }],
+    }))
+    .unwrap();
+
+    let error = match install_from_registry(
+        &entry,
+        RegistryInstallOptions {
+            home: home.str(),
+            target_ids: vec!["claude".into()],
+            archive_path: Some(archive),
+            ..Default::default()
+        },
+    )
+    .await
+    {
+        Ok(_) => panic!("expected a missing skill error"),
+        Err(error) => error,
+    };
+    assert_eq!(error.code, "INVALID_SKILL");
+    assert!(error.message.contains("missing-skill"), "{}", error.message);
+    assert!(error.message.contains(missing_relative), "{}", error.message);
+    assert!(
+        !error.message.to_lowercase().contains("os error"),
+        "{}",
+        error.message
+    );
+}
+
+#[tokio::test]
+async fn package_update_reports_missing_skill_without_raw_os_error() {
+    let home = TestHome::new();
+    let manifest: &[u8] = br#"{"name":"pstack","license":"MIT"}"#;
+    let skill_v1: &[u8] = b"---\nname: reproduce\ndescription: v1\n---\n# v1\n";
+    let package_v1 = home.join(&["fixture", "pstack-v1"]);
+    write_file(
+        &format!("{package_v1}/.cursor-plugin/plugin.json"),
+        std::str::from_utf8(manifest).unwrap(),
+    );
+    write_file(
+        &format!("{package_v1}/automations/benny/skills/reproduce/SKILL.md"),
+        std::str::from_utf8(skill_v1).unwrap(),
+    );
+    let files_v1 = build_file_manifest(&package_v1).await.unwrap();
+    let hash_v1 = skillpack_lib::registry_manifest::hash_file_set(&package_v1, &files_v1)
+        .await
+        .unwrap();
+    let skill_dir_v1 = format!("{package_v1}/automations/benny/skills/reproduce");
+    let skill_hash_v1 = hash_skill_dir(&skill_dir_v1).await.unwrap();
+    let skill_files_v1 = build_file_manifest(&skill_dir_v1).await.unwrap();
+    let archive_v1 = home.join(&["fixture", "pstack-v1.tar.gz"]);
+    build_tar_gz(
+        &archive_v1,
+        &[
+            (
+                "repo-abc/plugins/pstack/.cursor-plugin/plugin.json",
+                manifest,
+            ),
+            (
+                "repo-abc/plugins/pstack/automations/benny/skills/reproduce/SKILL.md",
+                skill_v1,
+            ),
+        ],
+    );
+    let make_entry = |commit: &str,
+                      files: Vec<skillpack_lib::types::RegistryFile>,
+                      hash: &str,
+                      skill_hash: &str,
+                      skill_files: Vec<skillpack_lib::types::RegistryFile>| {
+        serde_json::from_value::<RegistryEntry>(json!({
+            "id": "cursor-pstack-package-root",
+            "name": "pstack",
+            "description": "pstack",
+            "source": {
+                "repo": "example/pstack",
+                "path": "plugins/pstack",
+                "ref": "main",
+                "commit": commit,
+                "url": "https://github.com/example/pstack",
+                "archiveUrl": format!("https://codeload.github.com/example/pstack/tar.gz/{commit}"),
+            },
+            "license": "MIT",
+            "stars": 1,
+            "lastCommit": "2026-12-10T00:00:00Z",
+            "categories": [],
+            "compatibility": { "claude": { "support": "native", "tested": true } },
+            "hash": hash,
+            "readmeExcerpt": "",
+            "tier": "verified",
+            "kind": "package",
+            "hosts": ["claude"],
+            "files": files,
+            "skills": [{
+                "id": "reproduce",
+                "name": "reproduce",
+                "description": "reproduce",
+                "path": "plugins/pstack/automations/benny/skills/reproduce",
+                "hash": skill_hash,
+                "files": skill_files,
+            }],
+        }))
+        .unwrap()
+    };
+    let entry_v1 = make_entry(
+        &"a".repeat(40),
+        files_v1,
+        &hash_v1,
+        &skill_hash_v1,
+        skill_files_v1,
+    );
+    let installed = install_from_registry(
+        &entry_v1,
+        RegistryInstallOptions {
+            home: home.str(),
+            target_ids: vec!["claude".into()],
+            archive_path: Some(archive_v1),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(installed.results.iter().all(|item| item.ok));
+
+    let package_v2 = home.join(&["fixture", "pstack-v2"]);
+    write_file(
+        &format!("{package_v2}/.cursor-plugin/plugin.json"),
+        std::str::from_utf8(manifest).unwrap(),
+    );
+    let files_v2 = build_file_manifest(&package_v2).await.unwrap();
+    let hash_v2 = skillpack_lib::registry_manifest::hash_file_set(&package_v2, &files_v2)
+        .await
+        .unwrap();
+    let archive_v2 = home.join(&["fixture", "pstack-v2.tar.gz"]);
+    build_tar_gz(
+        &archive_v2,
+        &[(
+            "repo-abc/plugins/pstack/.cursor-plugin/plugin.json",
+            manifest,
+        )],
+    );
+    let entry_v2 = make_entry(
+        &"c".repeat(40),
+        files_v2,
+        &hash_v2,
+        &"f".repeat(64),
+        vec![serde_json::from_value(registry_file_json("SKILL.md", skill_v1)).unwrap()],
+    );
+    let config = parse_config(json!({ "registry": { "url": "https://example.test/index.json" } }))
+        .unwrap();
+    write_config(&home.str(), config).await.unwrap();
+    let registry_dir = home.join(&[".skillpack", "registry"]);
+    write_file(
+        &format!("{registry_dir}/index.json"),
+        &serde_json::to_string(&json!({
+            "schemaVersion": 4,
+            "generatedAt": "2026-12-15T00:00:00Z",
+            "registryUrl": "https://example.test/index.json",
+            "entries": [entry_v2]
+        }))
+        .unwrap(),
+    );
+    write_file(
+        &format!("{registry_dir}/meta.json"),
+        &json!({
+            "sourceUrl": "https://example.test/index.json",
+            "fetchedAt": "2026-12-15T00:00:00Z",
+            "etag": null
+        })
+        .to_string(),
+    );
+
+    let result = update_package(UpdatePackageOptions {
+        home: home.str(),
+        package_id: entry_v1.id.clone(),
+        confirm_risks: true,
+        confirm_content: true,
+        archive_path: Some(archive_v2),
+        progress: None,
+    })
+    .await
+    .unwrap();
+    assert!(!result.ok);
+    assert_eq!(result.updated, 0);
+    assert_eq!(result.failed, 1);
+    let skill_result = &result.skills[0];
+    assert_eq!(skill_result.status, "failed");
+    let message = skill_result.message.as_deref().unwrap_or_default();
+    assert!(
+        message.contains("automations/benny/skills/reproduce"),
+        "{message}"
+    );
+    assert!(!message.to_lowercase().contains("os error"), "{message}");
+    let lock = read_lock(&home.str()).await.unwrap();
+    assert_eq!(lock.skills["reproduce"].hash, skill_hash_v1);
+    let installed_file = home.join(&[".claude", "skills", "reproduce", "SKILL.md"]);
+    assert!(fs::read_to_string(installed_file).unwrap().contains("# v1"));
 }
 
 #[tokio::test]

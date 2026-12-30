@@ -1,10 +1,6 @@
 import { mkdir, mkdtemp, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import {
-  downloadArchive,
-  extractSkillFromArchive,
-  githubArchiveUrl,
-} from '../core/archive.js';
+import { downloadArchive, githubArchiveUrl } from '../core/archive.js';
 import { requiresContentConfirmation } from '../core/content/policy.js';
 import { checkContent } from '../core/content/scan.js';
 import { SkillpackError } from '../core/errors.js';
@@ -12,7 +8,9 @@ import { hashSkillDir } from '../core/fs-utils.js';
 import { addSkill } from '../core/install.js';
 import { relativeToPackage } from '../core/packages.js';
 import { registrySourceCacheDir } from '../core/registry.js';
+import { verifyFileManifest } from '../core/registry-manifest.js';
 import { acquireSkill } from '../core/sources/acquire.js';
+import { materializePackage } from '../core/sources/archive.js';
 import type {
   AcquireAttempt,
   Transport,
@@ -63,8 +61,16 @@ async function prepareSource(
   download: typeof downloadArchive = downloadArchive,
 ): Promise<string> {
   const cacheDir = registrySourceCacheDir(home, entry.hash);
-  if (await pathExists(join(cacheDir, 'SKILL.md'))) {
-    if ((await hashSkillDir(cacheDir)) === entry.hash) return cacheDir;
+  if (await pathExists(cacheDir)) {
+    const valid =
+      entry.files.length > 0
+        ? await verifyFileManifest(cacheDir, entry.files).then(
+            () => true,
+            () => false,
+          )
+        : (await pathExists(join(cacheDir, 'SKILL.md'))) &&
+          (await hashSkillDir(cacheDir)) === entry.hash;
+    if (valid) return cacheDir;
     await rm(cacheDir, { recursive: true, force: true });
   }
   await mkdir(join(home, '.skillpack', 'cache', 'sources'), {
@@ -89,24 +95,21 @@ async function prepareSource(
         { maxBytes: 500 * 1024 * 1024, timeoutMs: 300_000 },
       );
     }
-    const skillDir = await extractSkillFromArchive(
-      archive,
-      temp,
-      entry.source.path,
-    );
-    const actualHash = await hashSkillDir(skillDir);
-    if (actualHash !== entry.hash) {
-      throw new SkillpackError(
-        `registry hash mismatch: expected ${entry.hash}, got ${actualHash}`,
-        'INVALID_SKILL',
-      );
-    }
+    const materialized = await materializePackage(archive, temp, entry);
     await rm(cacheDir, { recursive: true, force: true });
-    await rename(skillDir, cacheDir);
+    await rename(materialized, cacheDir);
     return cacheDir;
   } finally {
     await rm(temp, { recursive: true, force: true });
   }
+}
+
+function missingSkillMessage(
+  entry: RegistryEntry,
+  skill: RegistrySkill,
+): string {
+  const relative = relativeToPackage(skill.path, entry.source.path);
+  return `skill "${skill.name}" is missing from package "${entry.name}" (expected "${relative}"); refresh the registry index and try again`;
 }
 
 function selectedSkills(
@@ -212,6 +215,12 @@ export async function installFromRegistry(options: {
       entry.skills && entry.skills.length > 0
         ? join(sourceDir, relativeToPackage(skill.path, entry.source.path))
         : sourceDir;
+    if (!(await pathExists(skillDir))) {
+      throw new SkillpackError(
+        missingSkillMessage(entry, skill),
+        'INVALID_SKILL',
+      );
+    }
     const content = await checkContent(skillDir, {
       skillId: skill.id,
       limit: 5,

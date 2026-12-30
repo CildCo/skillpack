@@ -16,7 +16,9 @@ use crate::process_lock::with_process_lock;
 use crate::progress::InstallProgress;
 use crate::registry::registry_source_cache_dir;
 use crate::registry_cache::read_registry_cache_for;
-use crate::registry_install::{env_archive_path, prepare_source, relative_to_package};
+use crate::registry_install::{
+    ensure_skill_dir, env_archive_path, prepare_source, relative_to_package,
+};
 use crate::sources::acquire_skill;
 use crate::targets::all_targets;
 use crate::types::{
@@ -523,6 +525,22 @@ pub async fn update_package(options: UpdatePackageOptions) -> AppResult<UpdatePa
                 });
                 continue;
             };
+            if let Err(error) =
+                ensure_skill_dir(&entry_for_lock, &plan.skill, &plan.skill_dir).await
+            {
+                skill_results.push(UpdateSkillResult {
+                    name: plan.skill.name.clone(),
+                    skill_id: Some(plan.skill.id.clone()),
+                    status: "failed".to_string(),
+                    from_commit: plan.from_commit.clone(),
+                    to_commit: Some(entry_for_lock.source.commit.clone()),
+                    from_hash: Some(plan.from_hash.clone()),
+                    to_hash: Some(plan.skill.hash.clone()),
+                    targets: Vec::new(),
+                    message: Some(error.message),
+                });
+                continue;
+            }
             let actual_hash = match hash_skill_dir(&plan.skill_dir).await {
                 Ok(hash) => hash,
                 Err(error) => {
@@ -535,7 +553,10 @@ pub async fn update_package(options: UpdatePackageOptions) -> AppResult<UpdatePa
                         from_hash: Some(plan.from_hash.clone()),
                         to_hash: Some(plan.skill.hash.clone()),
                         targets: Vec::new(),
-                        message: Some(error.message),
+                        message: Some(format!(
+                            "could not read skill \"{}\": {}",
+                            plan.skill.name, error.message
+                        )),
                     });
                     continue;
                 }
