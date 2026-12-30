@@ -1,6 +1,12 @@
 import type { ButtonHTMLAttributes } from 'react';
 
-type Variant = 'primary' | 'secondary' | 'soft' | 'ghost' | 'danger';
+type Variant =
+  | 'primary'
+  | 'secondary'
+  | 'soft'
+  | 'ghost'
+  | 'danger'
+  | 'danger-outline';
 type Size = 'md' | 'sm' | 'xs' | 'icon' | 'icon-sm';
 
 export function Button({
@@ -22,6 +28,8 @@ export function Button({
       'text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-overlay)]',
     danger:
       'bg-[var(--color-danger)] text-[var(--color-on-danger)] shadow-[0_1px_2px_rgb(15_30_25/0.08)] hover:brightness-105 active:translate-y-px',
+    'danger-outline':
+      'border border-[var(--color-border-strong)] bg-[var(--color-panel)] text-[var(--color-danger)] shadow-[0_1px_2px_rgb(15_30_25/0.04)] hover:border-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] active:translate-y-px',
   };
   const sizes: Record<Size, string> = {
     md: 'h-9 px-3 text-sm',

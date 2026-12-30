@@ -493,6 +493,37 @@ describe('PackagePage', () => {
 });
 
 describe('PackagePage components', () => {
+  it('shows installed components as a status row with the action on the right', async () => {
+    mockApi({
+      registryComponentStatus: vi.fn().mockResolvedValue({
+        installed: true,
+        commands: 1,
+        agents: 1,
+        hooks: ['SessionStart'],
+        runtimePath: '/r',
+      }),
+    });
+    renderPage();
+    const summary = await screen.findByText('2 component files installed');
+    const remove = screen.getByRole('button', {
+      name: 'Remove components',
+    });
+    const row = screen.getByTestId('installed-component-status');
+    expect(row).toHaveClass(
+      'flex',
+      'flex-wrap',
+      'items-center',
+      'justify-between',
+    );
+    expect(row).toContainElement(summary);
+    expect(row).toContainElement(remove);
+    expect(summary.parentElement).not.toContainElement(remove);
+    expect(
+      within(row).getByText('Hooks active for: SessionStart'),
+    ).toBeInTheDocument();
+    expect(remove).toHaveClass('shrink-0');
+  });
+
   it('installs hooks only after confirmation', async () => {
     mockApi();
     renderPage();

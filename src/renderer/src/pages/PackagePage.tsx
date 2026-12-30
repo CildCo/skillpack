@@ -15,6 +15,7 @@ import type {
 } from '@shared/ipc';
 import {
   ArrowLeft,
+  CheckCircle2,
   Download,
   FileText,
   Info,
@@ -838,25 +839,40 @@ export function PackagePage() {
               })}
             </p>
             {componentStatus?.installed ? (
-              <div className="mt-2 rounded-[var(--radius-control)] border border-[var(--color-border)] p-3 text-sm">
-                <p>
-                  {t('components.installed', {
-                    count: componentStatus.commands + componentStatus.agents,
-                  })}
-                </p>
-                {componentStatus.hooks.length > 0 && (
-                  <p className="mt-1 text-xs text-[var(--color-muted)]">
-                    {t('components.hooksInstalled', {
-                      events: componentStatus.hooks.join(', '),
-                    })}
-                  </p>
-                )}
+              <div
+                data-testid="installed-component-status"
+                className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--color-border)] p-3"
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <CheckCircle2
+                    size={16}
+                    className="mt-0.5 shrink-0 text-[var(--color-accent)]"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">
+                      {t('components.installed', {
+                        count:
+                          componentStatus.commands + componentStatus.agents,
+                      })}
+                    </p>
+                    {componentStatus.hooks.length > 0 && (
+                      <p className="mt-0.5 text-xs text-[var(--color-muted)]">
+                        {t('components.hooksInstalled', {
+                          events: componentStatus.hooks.join(', '),
+                        })}
+                      </p>
+                    )}
+                  </div>
+                </div>
                 <Button
-                  variant="danger"
+                  variant="danger-outline"
+                  size="sm"
+                  className="shrink-0"
                   disabled={componentsBusy}
                   onClick={() => void removeComponents()}
                 >
-                  <Trash2 size={16} aria-hidden="true" />
+                  <Trash2 size={14} aria-hidden="true" />
                   {t('components.remove')}
                 </Button>
               </div>
